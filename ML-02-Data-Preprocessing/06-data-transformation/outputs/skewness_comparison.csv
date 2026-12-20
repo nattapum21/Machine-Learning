@@ -1,0 +1,6 @@
+feature,Raw,Log1p,Sqrt,Yeo-Johnson,Quantile (Normal)
+alpha_power,5.6538,0.4887,1.7883,0.0148,-0.0096
+beta_power,3.2902,0.2611,1.1006,0.0188,-0.0018
+theta_power,5.4146,0.5485,1.8766,0.0026,0.0006
+gamma_power,3.7795,0.5482,1.268,0.0588,0.043
+reaction_time_ms,5.7364,1.3339,3.6231,-0.0552,-0.0014

@@ -1,0 +1,7 @@
+check,count
+exact_duplicate_rows,24
+impossible_age_rows (<10 or >100),8
+zscore_outlier_rows (|z|>3),58
+iqr_outlier_rows (1.5*IQR),144
+iqr_outlier_cells_clipped,161
+isolation_forest_outliers (5%),30

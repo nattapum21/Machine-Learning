@@ -1,0 +1,5 @@
+scenario,n_train,n_val,n_test,val_accuracy,test_accuracy,test_precision_macro,test_recall_macro,test_macro_f1,kmeans_test_silhouette
+Leaky (Full Fit + Dups),360,120,120,0.9917,0.9667,0.9669,0.9667,0.9667,0.3031
+Stratified Split (LogReg),345,115,116,0.9652,0.9655,0.9655,0.9655,0.965,0.3402
+Stratified Split (RF),345,115,116,1.0,0.9741,0.9747,0.9741,0.9743,0.3402
+Subject-Wise Split (LogReg),342,108,126,0.9722,0.9841,0.985,0.985,0.985,0.3673

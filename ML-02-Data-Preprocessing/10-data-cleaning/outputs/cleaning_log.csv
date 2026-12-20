@@ -1,0 +1,6 @@
+step,rows,duplicates,missing_cells
+1. Raw Load,600,24,330
+2. Fix Text/Labels,600,24,330
+3. Drop Duplicates,576,0,318
+4. Clip Outliers,576,0,325
+5. Impute Missing,576,0,0

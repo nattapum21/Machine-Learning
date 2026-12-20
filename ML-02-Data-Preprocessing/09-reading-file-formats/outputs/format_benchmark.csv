@@ -1,0 +1,6 @@
+format,file_size_kb,write_time_ms,read_time_ms,rows_loaded,cols_loaded,kmeans_silhouette,shape_match
+CSV,123.53,7.1,9.36,576,26,0.3873,True
+TSV,123.53,7.86,7.98,576,26,0.3873,True
+JSON,378.09,3.35,15.49,576,26,0.3873,True
+JSONL,301.59,5.73,13.04,576,26,0.3873,True
+SQLite,164.0,35.03,4.63,576,26,0.3873,True
