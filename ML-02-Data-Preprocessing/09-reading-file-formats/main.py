@@ -1,4 +1,4 @@
-"""Module 09: Benchmark reading/writing CSV, TSV, JSON, JSONL, Pickle, and SQLite."""
+"""Module 09: Benchmark CSV, TSV, JSON, JSONL & SQLite on 32-channel DEAP EEG data."""
 
 from __future__ import annotations
 
@@ -15,10 +15,9 @@ from sklearn.preprocessing import StandardScaler
 
 
 def compute_silhouette(df: pd.DataFrame) -> float:
-    X = SimpleImputer(strategy="median").fit_transform(df[CLUSTER_COLS])
-    X_s = StandardScaler().fit_transform(X)
-    labels = KMeans(n_clusters=4, random_state=42, n_init=10).fit_predict(X_s)
-    return round(float(silhouette_score(X_s, labels)), 4)
+    X = StandardScaler().fit_transform(SimpleImputer(strategy="median").fit_transform(df[CLUSTER_COLS]))
+    labels = KMeans(n_clusters=4, random_state=42, n_init=10).fit_predict(X)
+    return round(float(silhouette_score(X, labels)), 4)
 
 
 def main() -> None:
@@ -33,11 +32,11 @@ def main() -> None:
 
     def write_sqlite(d: pd.DataFrame) -> None:
         with sqlite3.connect(sqlite_path) as conn:
-            d.to_sql("eeg_records", conn, if_exists="replace", index=False)
+            d.to_sql("deap_eeg_epochs", conn, if_exists="replace", index=False)
 
     def read_sqlite() -> pd.DataFrame:
         with sqlite3.connect(sqlite_path) as conn:
-            return pd.read_sql_query("SELECT * FROM eeg_records", conn)
+            return pd.read_sql_query("SELECT * FROM deap_eeg_epochs", conn)
 
     formats = [
         ("CSV", csv_path, lambda d: d.to_csv(csv_path, index=False), lambda: pd.read_csv(csv_path)),
@@ -57,17 +56,15 @@ def main() -> None:
         loaded = reader()
         read_ms = (time.perf_counter() - t1) * 1000.0
 
-        size_kb = fpath.stat().st_size / 1024.0
-        sil = compute_silhouette(loaded)
         bench_rows.append(
             {
                 "format": fmt_name,
-                "file_size_kb": round(size_kb, 2),
+                "file_size_kb": round(fpath.stat().st_size / 1024.0, 2),
                 "write_time_ms": round(write_ms, 2),
                 "read_time_ms": round(read_ms, 2),
                 "rows_loaded": len(loaded),
                 "cols_loaded": loaded.shape[1],
-                "kmeans_silhouette": sil,
+                "kmeans_silhouette": compute_silhouette(loaded),
                 "shape_match": loaded.shape == df.shape,
             }
         )
@@ -78,7 +75,7 @@ def main() -> None:
     plot_format_benchmark(bench_df, OUTPUT_DIR)
     plot_read_write_time(bench_df, OUTPUT_DIR)
 
-    print("File Format Benchmark:")
+    print("DEAP EEG File Format Benchmark:")
     print(bench_df.to_string(index=False))
     print(f"\nSaved outputs to {OUTPUT_DIR}")
 

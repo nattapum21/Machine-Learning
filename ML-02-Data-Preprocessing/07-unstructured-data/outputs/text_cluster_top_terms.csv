@@ -1,5 +1,5 @@
-cluster_id,size,dominant_emotion,top_terms
-0,226,Excited,"high, arousal, valence, beta, strong, burst, beta burst, gamma"
-1,153,Sad,"theta, mood, reaction, time, reaction time, power, time noted, slower"
-2,66,Calm,"calm, rating, gamma, steady, signal, alpha, posture, state"
-3,108,Excited,"artifact, blink artifact, blink, rapid, peaceful, focus, signal, state"
+cluster_id,size,dominant_quadrant,top_terms
+0,164,HVHA,"artifact, blink artifact, high, right frontal, right, frontal, high beta, blink"
+1,123,LVLA,"power, alpha power, response, alpha, muscle, power high, subdued low, power subdued"
+2,150,HVLA,"wave, rhythm, slow, beta, alpha, gamma, soft eye, slow wave"
+3,178,LVHA,"arousal, negative, low arousal, stimulus, elevated gamma, pleasant, gamma, elevated"

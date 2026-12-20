@@ -1,4 +1,4 @@
-"""Plotting utilities for Module 08: Train/Validation/Test Split and Data Leakage."""
+"""Plotting utilities for Module 08: DEAP Subject-Wise Split & Data Leakage Prevention."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ sns.set_theme(style="whitegrid", palette="muted")
 
 
 def plot_split_comparison(metrics_df: pd.DataFrame, output_dir: Path) -> None:
-    """Compare Accuracy, Macro F1, and Silhouette across split & leakage scenarios."""
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5.2))
+    """Compare emotion quadrant classification and clustering across split strategies."""
+    fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.2))
 
     x = np.arange(len(metrics_df))
     w = 0.25
@@ -27,7 +27,7 @@ def plot_split_comparison(metrics_df: pd.DataFrame, output_dir: Path) -> None:
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(metrics_df["scenario"], rotation=16, ha="right", fontsize=8)
     axes[0].set_ylim(0, 1.08)
-    axes[0].set_title("Classification Performance: Leakage vs Proper Split")
+    axes[0].set_title("DEAP Quadrant Classification: Leakage vs Proper Splits")
     axes[0].legend(fontsize=8)
 
     bars = axes[1].bar(metrics_df["scenario"], metrics_df["kmeans_test_silhouette"], color="#8D5A97")
@@ -37,31 +37,19 @@ def plot_split_comparison(metrics_df: pd.DataFrame, output_dir: Path) -> None:
     for bar, val in zip(bars, metrics_df["kmeans_test_silhouette"]):
         axes[1].text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{val:.3f}", ha="center", va="bottom", fontsize=8)
 
-    fig.suptitle("Module 08: Stratified Split, Subject-Wise Split & Data Leakage Analysis", fontsize=13)
+    fig.suptitle("Module 08: DEAP Subject-Wise Split (No Subject Leakage) vs Random / Leaky Splits", fontsize=13)
     fig.tight_layout()
     fig.savefig(output_dir / "split_comparison.png", dpi=150)
     plt.close(fig)
 
 
-def plot_confusion_matrix_test(
-    cm: np.ndarray,
-    class_names: list[str],
-    output_dir: Path,
-) -> None:
-    """Plot confusion matrix on the held-out test set (no-leakage pipeline)."""
+def plot_confusion_matrix_test(cm: np.ndarray, class_names: list[str], output_dir: Path) -> None:
+    """Plot confusion matrix on held-out unseen subjects."""
     fig, ax = plt.subplots(figsize=(6.5, 5.5))
-    sns.heatmap(
-        cm,
-        annot=True,
-        fmt="d",
-        cmap="Blues",
-        xticklabels=class_names,
-        yticklabels=class_names,
-        ax=ax,
-    )
-    ax.set_title("Module 08: Test Confusion Matrix (Proper Pipeline, No Leakage)")
-    ax.set_xlabel("Predicted Emotion")
-    ax.set_ylabel("True Emotion")
+    sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", xticklabels=class_names, yticklabels=class_names, ax=ax)
+    ax.set_title("Module 08: Confusion Matrix on Unseen Subjects (Subject-Wise Split)")
+    ax.set_xlabel("Predicted DEAP Quadrant")
+    ax.set_ylabel("True DEAP Quadrant")
     fig.tight_layout()
     fig.savefig(output_dir / "confusion_matrix_test.png", dpi=150)
     plt.close(fig)

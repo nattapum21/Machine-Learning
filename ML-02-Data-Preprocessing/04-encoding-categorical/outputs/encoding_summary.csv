@@ -1,7 +1,7 @@
 column,role,n_unique,recommended_encoding
 gender,nominal,2,OneHotEncoder
-ethnicity,nominal,5,OneHotEncoder
-sensor_region,nominal,5,OneHotEncoder
 session,nominal,3,OneHotEncoder
-education_level,ordinal,4,OrdinalEncoder
+stimulus_genre,nominal,5,OneHotEncoder
+dominant_region,nominal,5,OneHotEncoder
+electrode_quality,ordinal,3,OrdinalEncoder
 emotion_label,target,4,LabelEncoder (target only)

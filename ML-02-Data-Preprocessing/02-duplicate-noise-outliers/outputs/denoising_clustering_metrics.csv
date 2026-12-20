@@ -1,5 +1,5 @@
 stage,rows,silhouette,davies_bouldin,calinski_harabasz,accuracy,macro_f1
-Raw (with dups & outliers),600,0.3774,1.1748,190.81,0.9833,0.9833
-Deduplicated,576,0.3772,1.1784,181.5,0.9826,0.9826
-Dedup + IQR Clipped,576,0.3886,1.0705,384.49,0.9983,0.9983
-Dedup + IsolationForest Drop,547,0.3903,1.1397,216.7,0.9872,0.9873
+Raw (dups + EOG/EMG spikes),664,0.1774,2.0154,132.15,0.997,0.997
+Deduplicated,640,0.1773,2.0187,126.64,0.9969,0.9969
+Dedup + IQR Clipped,640,0.2058,1.8244,165.05,1.0,1.0
+Dedup + IsolationForest Drop,608,0.1842,1.9745,125.23,0.9967,0.9968

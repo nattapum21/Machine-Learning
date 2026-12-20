@@ -1,4 +1,4 @@
 algorithm,clusters_found,noise_points,silhouette,davies_bouldin,calinski_harabasz,accuracy,precision_macro,recall_macro,macro_f1
-K-Means (k=4),4,0,0.394,1.0582,405.85,1.0,1.0,1.0,1.0
-Agglomerative (Ward),4,0,0.3924,1.0631,401.86,0.9965,0.9966,0.9965,0.9965
-DBSCAN (eps=2.9),2,13,0.3336,1.0537,279.29,0.5035,0.4501,0.5035,0.3928
+K-Means (k=4),4,0,0.2132,1.7889,171.32,0.9984,0.9984,0.9984,0.9984
+Agglomerative (Ward),4,0,0.2122,1.7963,170.5,0.9938,0.9938,0.9938,0.9937
+DBSCAN (eps=5.2),2,67,0.2567,1.4155,190.91,0.4766,0.3308,0.4766,0.3598

@@ -1,4 +1,4 @@
-"""Module 03: Feature scaling and normalization impact on K-Means clustering."""
+"""Module 03: Scaling and normalization impact on 32-channel EEG K-Means clustering."""
 
 from __future__ import annotations
 
@@ -26,17 +26,11 @@ def map_clusters(y_true: pd.Series, clusters: np.ndarray) -> np.ndarray:
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     df = load_dataset().drop_duplicates().reset_index(drop=True)
-
-    X_imp = pd.DataFrame(
-        SimpleImputer(strategy="median").fit_transform(df[SCALE_FEATURES]),
-        columns=SCALE_FEATURES,
-    )
-    # Clip extreme spikes so scaling comparison reflects typical ranges
+    X_imp = pd.DataFrame(SimpleImputer(strategy="median").fit_transform(df[SCALE_FEATURES]), columns=SCALE_FEATURES)
     for col in SCALE_FEATURES:
         q1, q3 = X_imp[col].quantile([0.25, 0.75])
         iqr = q3 - q1
         X_imp[col] = X_imp[col].clip(q1 - 1.5 * iqr, q3 + 1.5 * iqr)
-
     y_true = df["emotion_label"].astype(str).str.strip().reset_index(drop=True)
 
     scalers = {
@@ -52,7 +46,6 @@ def main() -> None:
     for name, scaler in scalers.items():
         arr = X_imp.values if scaler is None else scaler.fit_transform(X_imp)
         scaled_dfs[name] = pd.DataFrame(arr, columns=SCALE_FEATURES)
-
         km = KMeans(n_clusters=4, random_state=42, n_init=10)
         labels = km.fit_predict(arr)
         y_pred = map_clusters(y_true, labels)
@@ -67,13 +60,10 @@ def main() -> None:
                 "macro_f1": round(float(f1_score(y_true, y_pred, average="macro", zero_division=0)), 4),
             }
         )
-
     metrics_df = pd.DataFrame(metrics_rows)
     metrics_df.to_csv(OUTPUT_DIR / "scaling_comparison_metrics.csv", index=False)
 
-    # k-selection curve (Elbow + Silhouette) for k=2..8
-    X_std = scaled_dfs["StandardScaler"].values
-    X_raw = scaled_dfs["Unscaled"].values
+    X_std, X_raw = scaled_dfs["StandardScaler"].values, scaled_dfs["Unscaled"].values
     k_rows = []
     for k in range(2, 9):
         km_s = KMeans(n_clusters=k, random_state=42, n_init=10).fit(X_std)
@@ -90,12 +80,12 @@ def main() -> None:
     k_df = pd.DataFrame(k_rows)
     k_df.to_csv(OUTPUT_DIR / "k_selection_scores.csv", index=False)
 
-    plot_scaling_distributions(scaled_dfs, ["eeg_fp1", "alpha_power", "reaction_time_ms"], OUTPUT_DIR)
+    plot_scaling_distributions(scaled_dfs, ["Fp1", "alpha_power", "impedance_kohm"], OUTPUT_DIR)
     plot_metrics_and_elbow(metrics_df, k_df, OUTPUT_DIR)
 
-    print("Scaling Comparison Metrics (K-Means k=4):")
+    print("DEAP EEG Scaling Comparison Metrics (K-Means k=4):")
     print(metrics_df.to_string(index=False))
-    print("\nK-Selection Scores:")
+    print("\nK-Selection Scores (k=2..8):")
     print(k_df.to_string(index=False))
     print(f"\nSaved outputs to {OUTPUT_DIR}")
 

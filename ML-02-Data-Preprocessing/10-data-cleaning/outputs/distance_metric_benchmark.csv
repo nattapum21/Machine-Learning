@@ -1,4 +1,4 @@
 distance_metric,silhouette,davies_bouldin,calinski_harabasz
-Euclidean,0.2696,0.8998,127.61
-Manhattan,0.4306,1.0582,405.85
-Cosine,0.6246,1.0626,401.52
+Euclidean,0.2095,1.3476,130.55
+Manhattan,0.2101,1.3501,130.45
+Cosine,0.3903,1.7936,170.5

@@ -1,5 +1,6 @@
 feature_set,n_features,silhouette,davies_bouldin,calinski_harabasz,accuracy,macro_f1
-Raw Features (17),17,0.3547,1.1739,323.53,0.9983,0.9983
-Raw + Engineered (25),25,0.3447,1.1829,286.78,1.0,1.0
-Top-8 MI Selected,8,0.5959,0.5982,1017.85,0.9948,0.9948
-PCA (5 Components),5,0.5126,0.7633,645.15,1.0,1.0
+Raw 32ch+Bands (37),37,0.2098,1.8047,169.15,1.0,1.0
+Extracted EEG (18),18,0.2512,1.5493,202.89,0.9953,0.9953
+Combined (55),55,0.2231,1.7039,179.38,1.0,1.0
+Top-10 MI Selected,10,0.4246,0.9611,564.11,0.9938,0.9938
+PCA (6 Components),6,0.498,0.7972,779.97,1.0,1.0

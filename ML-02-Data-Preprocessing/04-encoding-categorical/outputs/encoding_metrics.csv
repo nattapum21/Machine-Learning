@@ -1,4 +1,4 @@
 encoding_method,num_features,silhouette,davies_bouldin,calinski_harabasz,clf_accuracy,clf_precision,clf_recall,clf_macro_f1
-Numeric Only,17,0.3359,1.3246,161.82,0.9861,0.9863,0.9861,0.9861
-Numeric + Ordinal All,22,0.2168,1.8451,105.07,0.9861,0.9863,0.9861,0.9861
-Numeric + OHE/Ordinal,33,0.1282,2.5894,59.76,0.9861,0.9863,0.9861,0.9861
+EEG Numeric Only,39,0.1708,2.0684,121.53,0.9969,0.997,0.9969,0.9969
+EEG + Ordinal All,44,0.1605,2.1578,110.02,0.9984,0.9985,0.9984,0.9984
+EEG + OHE/Ordinal,55,0.1406,2.3445,87.87,0.9984,0.9985,0.9984,0.9984

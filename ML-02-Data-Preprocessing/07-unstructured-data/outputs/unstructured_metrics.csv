@@ -1,4 +1,4 @@
 representation,silhouette_cosine,silhouette_euclidean,davies_bouldin,calinski_harabasz,accuracy,macro_f1
-TF-IDF Only,0.3246,0.2901,2.0292,73.07,0.4557,0.3677
-EEG Numeric Only,0.6476,0.3875,1.1623,182.4,0.9801,0.98
-Combined (EEG+TF-IDF),0.3904,0.2354,1.8288,113.47,0.9873,0.9873
+Clinical Notes (TF-IDF),0.2974,0.2757,2.1203,72.71,0.4472,0.444
+32ch EEG + Bands Only,0.3566,0.1839,1.9797,127.55,0.9967,0.9967
+Multimodal (EEG+TF-IDF),0.3433,0.1761,2.0431,117.46,0.9984,0.9984

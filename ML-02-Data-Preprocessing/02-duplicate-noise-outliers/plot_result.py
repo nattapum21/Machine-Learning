@@ -1,4 +1,4 @@
-"""Plotting utilities for Module 02: Duplicates, Noise, and Outliers."""
+"""Plotting utilities for Module 02: Duplicate Epochs & EOG/EMG Artifacts."""
 
 from __future__ import annotations
 
@@ -15,24 +15,18 @@ import seaborn as sns
 sns.set_theme(style="whitegrid", palette="muted")
 
 
-def plot_outlier_boxplots(
-    raw_df: pd.DataFrame,
-    clipped_df: pd.DataFrame,
-    cols: list[str],
-    output_dir: Path,
-) -> None:
-    """Compare feature distributions before and after IQR clipping."""
-    fig, axes = plt.subplots(2, len(cols), figsize=(15, 7))
+def plot_outlier_boxplots(raw_df: pd.DataFrame, clipped_df: pd.DataFrame, cols: list[str], output_dir: Path) -> None:
+    """Compare raw EOG/EMG artifact spikes vs IQR-clipped EEG features."""
+    fig, axes = plt.subplots(2, len(cols), figsize=(15.5, 7))
     for i, col in enumerate(cols):
         sns.boxplot(y=raw_df[col], ax=axes[0, i], color="#E76F51")
         axes[0, i].set_title(f"Raw: {col}", fontsize=10)
         axes[0, i].set_xlabel("")
-
         sns.boxplot(y=clipped_df[col], ax=axes[1, i], color="#2A9D8F")
         axes[1, i].set_title(f"Clipped: {col}", fontsize=10)
         axes[1, i].set_xlabel("")
 
-    fig.suptitle("Module 02: Outlier Detection & IQR Clipping on EEG/Demographic Features", fontsize=13)
+    fig.suptitle("Module 02: EOG (Fp1/AF3), EMG (T7), Band Power & Impedance Artifacts Before/After IQR Clipping", fontsize=12.5)
     fig.tight_layout()
     fig.savefig(output_dir / "outlier_boxplots.png", dpi=150)
     plt.close(fig)
@@ -46,15 +40,15 @@ def plot_clustering_before_after(
     dist_df: pd.DataFrame,
     output_dir: Path,
 ) -> None:
-    """Show PCA scatter before/after denoising and distance metric silhouette comparison."""
+    """Plot PCA cluster separation before/after denoising and distance metric comparison."""
     fig, axes = plt.subplots(1, 3, figsize=(16, 5))
 
-    axes[0].scatter(pca_raw[:, 0], pca_raw[:, 1], c=labels_raw, cmap="tab10", s=22, alpha=0.75)
-    axes[0].set_title("K-Means Before Outlier Removal")
+    axes[0].scatter(pca_raw[:, 0], pca_raw[:, 1], c=labels_raw, cmap="tab10", s=20, alpha=0.75)
+    axes[0].set_title("K-Means Before Artifact Removal")
     axes[0].set_xlabel("PC1")
     axes[0].set_ylabel("PC2")
 
-    axes[1].scatter(pca_clean[:, 0], pca_clean[:, 1], c=labels_clean, cmap="tab10", s=22, alpha=0.75)
+    axes[1].scatter(pca_clean[:, 0], pca_clean[:, 1], c=labels_clean, cmap="tab10", s=20, alpha=0.75)
     axes[1].set_title("K-Means After Dedup + IQR Clip")
     axes[1].set_xlabel("PC1")
     axes[1].set_ylabel("PC2")
@@ -64,14 +58,7 @@ def plot_clustering_before_after(
     axes[2].set_ylabel("Silhouette Score")
     axes[2].set_ylim(0, max(dist_df["silhouette"].max() * 1.25, 0.1))
     for bar, val in zip(bars, dist_df["silhouette"]):
-        axes[2].text(
-            bar.get_x() + bar.get_width() / 2,
-            bar.get_height(),
-            f"{val:.3f}",
-            ha="center",
-            va="bottom",
-            fontsize=9,
-        )
+        axes[2].text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{val:.3f}", ha="center", va="bottom", fontsize=9)
 
     fig.tight_layout()
     fig.savefig(output_dir / "clustering_before_after_outliers.png", dpi=150)

@@ -1,3 +1,5 @@
 split,target,model,test_rmse
-Stratified 60/20/20,valence,Ridge(alpha=1.0),1.1669
-Subject-Wise Split,valence,Ridge(alpha=1.0),1.144
+Stratified 60/20/20,valence,Ridge(alpha=1.0),1.0695
+Subject-Wise Split,valence,Ridge(alpha=1.0),1.2256
+Stratified 60/20/20,arousal,Ridge(alpha=1.0),1.0901
+Subject-Wise Split,arousal,Ridge(alpha=1.0),1.1621

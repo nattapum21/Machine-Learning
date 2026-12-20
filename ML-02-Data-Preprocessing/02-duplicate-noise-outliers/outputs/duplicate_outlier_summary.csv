@@ -1,7 +1,9 @@
 check,count
-exact_duplicate_rows,24
-impossible_age_rows (<10 or >100),8
-zscore_outlier_rows (|z|>3),58
-iqr_outlier_rows (1.5*IQR),144
-iqr_outlier_cells_clipped,161
-isolation_forest_outliers (5%),30
+exact_duplicate_epochs,24
+impossible_age_rows (<10 or >100),9
+eog_frontal_blink_epochs (|uV|>60),22
+emg_temporal_muscle_epochs (|uV|>60),12
+zscore_outlier_rows (|z|>3),106
+iqr_outlier_rows (1.5*IQR),262
+iqr_outlier_cells_clipped,322
+isolation_forest_outliers (5%),34

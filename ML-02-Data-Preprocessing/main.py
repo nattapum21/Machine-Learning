@@ -1,4 +1,4 @@
-"""Master script to execute all 10 data preprocessing modules sequentially."""
+"""Master script to execute all 10 DEAP EEG data preprocessing modules sequentially."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from eeg_data_loader import ensure_dataset
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -51,7 +53,9 @@ def run_module(module_name: str) -> tuple[bool, float]:
 
 
 def main() -> int:
-    print("ML-02-Data-Preprocessing: Running all 10 modules sequentially\n")
+    dataset_path = ensure_dataset(BASE_DIR)
+    print(f"ML-02-Data-Preprocessing (DEAP EEG Emotion): Dataset = {dataset_path.name}\n")
+
     total_start = time.perf_counter()
     results: list[tuple[str, bool, float]] = []
 

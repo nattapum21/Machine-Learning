@@ -1,8 +1,23 @@
-# ML-02-Data-Preprocessing
+# ML-02-Data-Preprocessing (DEAP EEG Emotion Classification)
 
-โปรเจกต์สาธิตกระบวนการ **การเตรียมข้อมูล (Data Preprocessing)** และ **การจัดกลุ่มข้อมูล (Clustering)** จำนวน 10 โมดูล โดยอ้างอิงแนวคิดจากชุดข้อมูล **EEG Emotion Classification / DEAP Dataset** บน Kaggle ([samnikolas/eeg-dataset](https://www.kaggle.com/datasets/samnikolas/eeg-dataset)) ร่วมกับข้อมูลเชิงตารางด้านประชากรศาสตร์ (`age_gender.csv`)
+โปรเจกต์สาธิตกระบวนการ **การเตรียมข้อมูล (Data Preprocessing)**, **การสกัดคุณลักษณะสัญญาณคลื่นไฟฟ้าสมอง (EEG Feature Extraction)** และ **การจัดกลุ่ม/จำแนกอารมณ์ (Clustering & Emotion Classification)** ครบ 10 โมดูล โดยมุ่งเน้นชุดข้อมูล **EEG Emotion Classification / DEAP Dataset** จาก Kaggle ([samnikolas/eeg-dataset](https://www.kaggle.com/datasets/samnikolas/eeg-dataset))
 
-> **หมายเหตุเกี่ยวกับชุดข้อมูล:** ไฟล์ `age_gender.csv` (600 แถว × 26 คอลัมน์) เป็นข้อมูลตัวอย่างสังเคราะห์ที่สร้างขึ้นให้สอดคล้องกับแนวคิด DEAP EEG (32 ผู้เข้าร่วมทดลอง `S01–S32`, สัญญาณขั้วไฟฟ้า `Fp1, F3, C3, P3, O1, F4, C4, P4`, พลังงานคลื่นสมอง `alpha/beta/theta/gamma`, ค่าอารมณ์ `valence/arousal/dominance`, `reaction_time_ms`, ข้อความบันทึก `notes` และป้ายอารมณ์ 4 กลุ่ม: `Excited`, `Calm`, `Stressed`, `Sad`) พร้อมใส่ข้อบกพร่องจริง เช่น ค่าว่าง (330 ช่อง), แถวซ้ำ (24 แถว), ค่าผิดปกติ (Outliers/Artifacts) และรูปแบบข้อความที่ไม่สม่ำเสมอ เพื่อให้ทุกโมดูล (`01`–`10`) รันได้ทันทีโดยไม่ต้องดาวน์โหลดไฟล์ขนาดใหญ่
+---
+
+## บริบทชุดข้อมูล DEAP (Database for Emotion Analysis using Physiological Signals)
+
+- **การทดลอง DEAP:** บันทึกสัญญาณสรีรวิทยา EEG จาก **32 ช่องสัญญาณ** ตามมาตรฐานสากล 10–20 (`Fp1, AF3, F3, F7, FC5, FC1, C3, T7, CP5, CP1, P3, P7, PO3, O1, Oz, O2, PO4, P4, P8, CP6, CP2, C4, T8, FC6, FC2, F4, F8, AF4, Fp2, Fz, Cz, Pz`) ขณะผู้เข้าร่วม **32 คน (`S01–S32`)** รับชมมิวสิกวิดีโอ **40 การทดลอง (Trials 1–40)** พร้อมประเมินอารมณ์ตนเองด้วย **Self-Assessment Manikin (SAM 1–9)**: `valence`, `arousal`, `dominance` (และ `liking`)
+- **แบบจำลองอารมณ์ของรัสเซลล์ (Russell's Circumplex Model):** แบ่งอารมณ์ออกเป็น 4 กลุ่ม (Quadrants) ที่เกณฑ์ `valence = 5.0` และ `arousal = 5.0`:
+  - **`HVHA`** (High Valence, High Arousal): ตื่นเต้น / มีความสุข (Excited / Happy)
+  - **`HVLA`** (High Valence, Low Arousal): สงบ / ผ่อนคลาย (Calm / Relaxed)
+  - **`LVHA`** (Low Valence, High Arousal): เครียด / โกรธ (Stressed / Angry)
+  - **`LVLA`** (Low Valence, Low Arousal): เศร้า / อ่อนล้า (Sad / Depressed)
+- **การรองรับไฟล์ Kaggle จริงและข้อมูลสังเคราะห์:**
+  - ไฟล์ [`eeg_data_loader.py`](./eeg_data_loader.py) มีฟังก์ชันสำหรับอ่าน:
+    - ไฟล์ **channel-by-time CSV** ที่แยกตามบุคคล/trial (แถว = ช่องสัญญาณ EEG `Fp1..Pz`, คอลัมน์ = จุดเวลา sampling rate 128 Hz) ผ่าน `load_channel_time_file(...)` พร้อมคำนวณ FFT band powers อัตโนมัติ
+    - ไฟล์ **label/ratings แยกต่างหาก** (`valence`, `arousal`, `dominance`, `liking`) ผ่าน `merge_labels_file(...)`
+    - ไฟล์ feature รวมที่เตรียมไว้แล้วอย่าง `features_raw.csv` (หากนำมาวางไว้ที่รากโปรเจกต์ `load_data.py` ทุกโมดูลจะตรวจจับและใช้งานให้อัตโนมัติ)
+  - หากไม่พบไฟล์ Kaggle จริงในเครื่อง `main.py` จะเรียก `ensure_dataset(...)` เพื่อสร้างชุดข้อมูลสังเคราะห์ [`eeg_emotion_deap.csv`](./eeg_emotion_deap.csv) (`664 แถว × 52 คอลัมน์` = 640 epochs จาก 32 ผู้ทดลอง + 24 แถวซ้ำ, 420 ค่าว่าง, EOG eye-blink spikes บน `Fp1/Fp2/AF3/AF4`, EMG jaw spikes บน `T7/T8`, impedance spikes และคลื่นความถี่ `delta/theta/alpha/beta/gamma`) เพื่อให้ทุกโมดูลรันได้ทันทีโดยไม่พัง
 
 ---
 
@@ -10,219 +25,216 @@
 
 ```text
 ML-02-Data-Preprocessing/
-├── README.md                           # เอกสารอธิบายครบทั้ง 6 ขั้นตอน (ภาษาไทย)
-├── requirements.txt                    # รายการไลบรารีที่จำเป็น
-├── .gitignore                          # ข้ามไฟล์แคช, .venv และไฟล์ข้อมูลดิบขนาดใหญ่
-├── age_gender.csv                      # ชุดข้อมูลหลัก (demographic + DEAP-inspired EEG)
-├── main.py                             # สคริปต์หลักสำหรับรันทั้ง 10 โมดูลด้วย subprocess
-├── 01-missing-data/                    # การจัดการค่าว่าง (Drop, Mean, Median, Zero, KNN)
-├── 02-duplicate-noise-outliers/        # แถวซ้ำ, สัญญาณรบกวน, Outliers และ Distance Metrics
-├── 03-scaling-normalization/           # การปรับสเกลข้อมูล และการเลือกค่า k (Elbow/Silhouette)
-├── 04-encoding-categorical/            # การแปลงตัวแปรหมวดหมู่ (One-Hot, Ordinal, Label)
-├── 05-feature-engineering-selection/   # การสร้างฟีเจอร์ EEG, Mutual Info และ PCA
-├── 06-data-transformation/             # การลดความเบ้ (Log1p, Sqrt, Yeo-Johnson, Quantile)
-├── 07-unstructured-data/               # การจัดการข้อความด้วย TF-IDF, SVD และ Cosine Similarity
-├── 08-train-val-test-split-leakage/    # การแบ่งข้อมูล, Subject-wise Split และ Data Leakage
+├── README.md                           # เอกสารภาษาไทยอธิบายครบทั้ง 6 ขั้นตอน
+├── requirements.txt                    # pandas, numpy, scikit-learn, matplotlib, seaborn
+├── .gitignore                          # ข้าม __pycache__/, .venv/, *.pyc และไฟล์ดิบขนาดใหญ่
+├── eeg_data_loader.py                  # ตัวโหลด Kaggle DEAP (channel×time, labels) + ตัวสร้างข้อมูลสังเคราะห์
+├── eeg_emotion_deap.csv                # ชุดข้อมูล DEAP 32ch EEG ตัวอย่าง (สร้างอัตโนมัติได้)
+├── main.py                             # สคริปต์หลักรันทั้ง 10 โมดูลด้วย subprocess.run
+├── 01-missing-data/                    # ค่าว่าง/สัญญาณขั้วไฟฟ้าหลุด (Drop, Mean, Median, Zero, KNN)
+├── 02-duplicate-noise-outliers/        # Epoch ซ้ำ, EOG/EMG artifacts, IQR clipping และ Distance Metrics
+├── 03-scaling-normalization/           # ปรับสเกล EEG (µV) vs PSD vs Impedance (kΩ) และเลือกค่า k
+├── 04-encoding-categorical/            # แปลงข้อมูลเมตา DEAP (gender, genre, region, electrode_quality)
+├── 05-feature-engineering-selection/   # สกัด FAA, Hemispheric Asymmetry, DE proxy, Band Ratios, MI & PCA
+├── 06-data-transformation/             # ลดความเบ้ขวาของ PSD band powers & impedance ด้วย Log1p/Yeo-Johnson
+├── 07-unstructured-data/               # วิเคราะห์บันทึกสังเกต EEG (TF-IDF, SVD, Cosine vs Multimodal)
+├── 08-train-val-test-split-leakage/    # Stratified vs Subject-Wise Split (กัน subject leakage) & RMSE
 ├── 09-reading-file-formats/            # เปรียบเทียบ CSV, TSV, JSON, JSONL และ SQLite
-└── 10-data-cleaning/                   # Pipeline ทำความสะอาดข้อมูลครบวงจร + เปรียบเทียบอัลกอริทึม
+└── 10-data-cleaning/                   # Pipeline ทำความสะอาดครบวงจร + Russell Circumplex + Benchmark
 ```
 
-แต่ละโมดูลมีโครงสร้างภายในเหมือนกันคือ `load_data.py` (อ้างอิงพาธด้วย `pathlib.Path(__file__).resolve().parent.parent / "age_gender.csv"` เพื่อรองรับการรันจากทุกไดเรกทอรี), `plot_result.py`, `main.py` และโฟลเดอร์ `outputs/`
+ทุกโมดูลประกอบด้วย `load_data.py` (อ้างอิงพาธด้วย `pathlib.Path(__file__).resolve().parent.parent`), `plot_result.py`, `main.py` และโฟลเดอร์ `outputs/`
 
 ---
 
-## ขั้นตอนที่ 1: หลักการ Clustering, การวัดระยะห่าง และปัจจัยที่มีผล
+## ขั้นตอนที่ 1: หลักการ Clustering, การวัดระยะห่าง และปัจจัยที่มีผลต่อสัญญาณ EEG
 
-**Clustering (การจัดกลุ่มแบบไม่มีผู้สอน / Unsupervised Learning)** คือการจัดกลุ่มข้อมูลที่มีลักษณะคล้ายกันให้อยู่กลุ่มเดียวกัน และแยกข้อมูลที่ต่างกันออกจากกัน
+### 1.1 Distance / Similarity Metrics
+- **Euclidean Distance (L2):** $d(\mathbf{x}, \mathbf{y}) = \sqrt{\sum_i (x_i - y_i)^2}$ — เหมาะกับข้อมูลต่อเนื่องที่ปรับสเกลแล้ว แต่ไวต่อค่า Impedance ที่มีหน่วยใหญ่กว่า EEG และไวต่อ EOG/EMG spikes
+- **Manhattan Distance (L1):** $d(\mathbf{x}, \mathbf{y}) = \sum_i |x_i - y_i|$ — ทนทานต่อสัญญาณรบกวนในบางขั้วไฟฟ้าได้ดีกว่า L2
+- **Cosine Similarity / Distance:** $1 - \frac{\mathbf{x}\cdot\mathbf{y}}{\|\mathbf{x}\|\|\mathbf{y}\|}$ — วัดจากมุม/รูปแบบสัมพัทธ์ของ 32 ช่องสัญญาณ EEG และเวกเตอร์ TF-IDF จึงทนทานต่อความแรงสัญญาณที่ต่างกันระหว่างผู้ทดลอง (Inter-subject amplitude shift)
 
-### 1.1 ตัววัดความคล้ายคลึง/ระยะห่าง (Distance / Similarity Metrics)
-- **Euclidean Distance (L2):** $d(\mathbf{x}, \mathbf{y}) = \sqrt{\sum_{i=1}^{n}(x_i - y_i)^2}$ — เหมาะกับข้อมูลต่อเนื่องที่ปรับสเกลแล้ว และกลุ่มข้อมูลทรงกลม (Spherical) แต่ไวต่อ Outliers และความต่างของหน่วยวัด
-- **Manhattan Distance (L1):** $d(\mathbf{x}, \mathbf{y}) = \sum_{i=1}^{n}|x_i - y_i|$ — ทนทานต่อค่าผิดปกติในบางมิติได้ดีกว่า Euclidean
-- **Cosine Distance / Similarity:** $1 - \frac{\mathbf{x}\cdot\mathbf{y}}{\|\mathbf{x}\|\|\mathbf{y}\|}$ — วัดจากมุมระหว่างเวกเตอร์ เหมาะมากกับข้อมูลมิติสูงหรือข้อความ TF-IDF ที่ขนาดเวกเตอร์ไม่เท่ากัน
-
-### 1.2 ปัจจัยสำคัญที่ส่งผลต่อผลลัพธ์ Clustering
-1. **Feature Scaling:** ฟีเจอร์ที่มีสเกลใหญ่ (เช่น `reaction_time_ms` ระดับ 500–9,000 ms) จะกลบฟีเจอร์สเกลเล็ก (เช่น `valence` 1–9) ในระยะทางแบบ Euclidean
-2. **Outliers และ Noise:** สัญญาณรบกวนเช่น eye-blink/EMG artifact ใน EEG ทำให้จุดศูนย์กลาง (Centroid) ของ K-Means เคลื่อนที่ผิดเพี้ยน
-3. **จำนวนกลุ่ม ($k$):** เลือกค่า $k$ น้อยหรือมากเกินไปทำให้กลุ่มรวมกันหรือแตกย่อยเกินจริง (ตรวจสอบได้จาก Elbow Method และ Silhouette Score)
-4. **ความหนาแน่นและรูปทรงกลุ่ม (Density & Noise):** อัลกอริทึมเชิงจุดศูนย์กลาง (K-Means) สมมติกลุ่มเป็นทรงกลม ส่วน DBSCAN แยกกลุ่มตามความหนาแน่นและคัดจุด Noise ออกได้ (`label = -1`)
+### 1.2 ปัจจัยสำคัญต่อผลลัพธ์ Clustering ในงาน EEG
+1. **Feature Scaling:** ค่า `impedance_kohm` (ระดับ 50–1,100 kΩ) มีสเกลใหญ่กว่าแรงดัน EEG (µV) และพลังงานคลื่น PSD มาก หากไม่ปรับสเกล K-Means จะแบ่งกลุ่มตามความต้านทานขั้วไฟฟ้าแทนอารมณ์
+2. **Physiological Artifacts (Outliers & Noise):** สัญญาณกระพริบตา (**EOG** บน `Fp1, Fp2, AF3, AF4`) และกล้ามเนื้อขากรรไกร (**EMG** บน `T7, T8`) ดึงจุดศูนย์กลาง (Centroid) ของกลุ่มให้คลาดเคลื่อน
+3. **จำนวนกลุ่ม ($k$):** ชุด DEAP แบ่งตาม Russell's Circumplex ได้ **4 กลุ่ม (`HVHA, HVLA, LVHA, LVLA`)** จึงทดสอบ $k=2..8$ เปรียบเทียบด้วย Elbow Inertia และ Silhouette Score
+4. **ความหนาแน่นและสัญญาณรบกวน (Density & Noise):** DBSCAN ช่วยตรวจจับ Epoch ผิดปกติ (`label = -1`) ได้ แต่อ่อนไหวต่อค่า `eps` ในพื้นที่มิติสูง (37 มิติ)
 
 ---
 
-## ขั้นตอนที่ 2: การเตรียมชุดข้อมูล (Data Preparation)
+## ขั้นตอนที่ 2: การเตรียมชุดข้อมูล EEG (Data Preparation)
 
-กระบวนการเตรียมข้อมูลแบ่งออกเป็นโมดูล `01`–`10` ดังนี้:
-1. **จัดการค่าว่าง (`01-missing-data`):** เปรียบเทียบ Drop Rows, Mean, Median, Zero Fill และ `KNNImputer(n_neighbors=5)`
-2. **ลบข้อมูลซ้ำและจัดการ Outliers (`02-duplicate-noise-outliers`):** ตรวจจับแถวซ้ำ (24 แถว), ค่า `age` ที่เป็นไปไม่ได้ (`<10` หรือ `>100` จำนวน 8 แถว) และเปรียบเทียบ Z-score, IQR (`1.5×IQR` Clipping) และ Isolation Forest
-3. **ปรับสเกลข้อมูล (`03-scaling-normalization`):** เปรียบเทียบ Unscaled, `StandardScaler`, `MinMaxScaler`, `RobustScaler` และ `L2 Normalizer`
-4. **แปลงตัวแปรหมวดหมู่ (`04-encoding-categorical`):** ปรับรูปแบบข้อความให้เป็นมาตรฐาน (`male`/`M`/`Male ` → `Male`) แล้วใช้ `OneHotEncoder` สำหรับ Nominal, `OrdinalEncoder` สำหรับ `education_level` และ `LabelEncoder` สำหรับเป้าหมาย `emotion_label`
-5. **สร้างและคัดเลือกฟีเจอร์ (`05-feature-engineering-selection`):** สร้างฟีเจอร์ด้านประสาทวิทยา EEG เช่น `frontal_asymmetry (F4-F3)`, `alpha_beta_ratio`, `theta_beta_ratio`, `eeg_mean_amp`, `valence_arousal_product` แล้วคัดด้วย Mutual Information และ PCA
-6. **แปลงการแจกแจง (`06-data-transformation`):** ลดความเบ้ขวาของพลังงานคลื่นสมอง (`alpha/beta/theta/gamma_power`) และ `reaction_time_ms` ด้วย `log1p`, `sqrt`, `Yeo-Johnson` และ `QuantileTransformer`
-7. **ข้อมูลไม่มีโครงสร้าง (`07-unstructured-data`):** ทำความสะอาดข้อความ `notes`, แปลงเป็น TF-IDF (unigram/bigram), ลดมิติด้วย TruncatedSVD และเทียบ Cosine vs Euclidean
-8. **แบ่งชุดข้อมูลและป้องกัน Data Leakage (`08-train-val-test-split-leakage`):** เปรียบเทียบการ Fit Preprocessing ทั้งชุดก่อนแบ่ง (Leaky) กับการใช้ `Pipeline` ใน Stratified 60/20/20 Split และ **Subject-wise Split (`GroupShuffleSplit` ตาม `subject_id`)**
-9. **รูปแบบไฟล์ (`09-reading-file-formats`):** ทดสอบบันทึก/อ่าน CSV, TSV, JSON, JSONL และ SQLite พร้อมตรวจความสอดคล้องของผล Clustering
-10. **Pipeline ทำความสะอาดครบวงจร (`10-data-cleaning`):** รวมทุกขั้นตอนเพื่อสร้าง `cleaned_age_gender.csv` (576 แถว, 0 แถวซ้ำ, 0 ค่าว่าง)
+1. **`01-missing-data`:** จำลองสัญญาณขั้วไฟฟ้าหลุด (สูงสุด ~5.3% ที่ `beta_power`, `T7`, `Fp1`, `alpha_power`, `impedance_kohm`) และเปรียบเทียบ `Drop Rows`, `Mean`, `Median`, `Zero Fill`, `KNNImputer (k=5)`
+2. **`02-duplicate-noise-outliers`:** ตรวจพบ **24 epoch ซ้ำ**, **9 แถวอายุผิดปกติ**, **22 EOG spikes**, **12 EMG spikes**, และเปรียบเทียบ `Z-score`, `IQR (1.5×IQR) Clipping` กับ `Isolation Forest (5%)`
+3. **`03-scaling-normalization`:** เปรียบเทียบ `Unscaled`, `StandardScaler`, `MinMaxScaler`, `RobustScaler`, `L2 Normalizer` บน 32ch EEG + 5 bands + impedance
+4. **`04-encoding-categorical`:** ทำความสะอาดข้อความ (`male `/`FEMALE` → `Male`/`Female`, ` noisy ` → `Noisy`) และแปลงด้วย `OneHotEncoder` (`gender, session, stimulus_genre, dominant_region`), `OrdinalEncoder` (`electrode_quality: Noisy < Fair < Good`) และ `LabelEncoder` (target `emotion_label` เท่านั้น) **โดยไม่นำค่า `valence/arousal/dominance/liking` เข้าฟีเจอร์เพื่อป้องกัน Label Leakage**
+5. **`05-feature-engineering-selection`:** สกัดคุณลักษณะด้านประสาทวิทยา 18 ตัวจาก 32 ช่อง + 5 bands:
+   - **Frontal Alpha Asymmetry (FAA):** `F4 - F3`, `AF4 - AF3` และ `hemispheric_asym` (ขวา − ซ้าย)
+   - **Regional Mean Potentials:** `frontal_mean`, `central_mean`, `temporal_mean`, `parietal_mean`, `occipital_mean`
+   - **Differential Entropy (DE) Proxy:** $0.5 \ln(2\pi e \cdot \sigma^2)$ รายกลีบสมอง
+   - **Spectral Band Ratios:** `alpha_beta_ratio`, `theta_beta_ratio`, `gamma_alpha_ratio`, `engagement_index = ln(1 + beta/(alpha+theta))`, `total_band_power`, `eeg_spatial_rms`
+   - คัดเลือกด้วย `VarianceThreshold`, `Mutual Information` และลดมิติด้วย `PCA`
+6. **`06-data-transformation`:** ลดความเบ้ขวาของ PSD band powers (`delta, theta, alpha, beta, gamma`) และ `impedance_kohm` ด้วย `log1p`, `sqrt`, `Yeo-Johnson`, `Quantile (Normal)`
+7. **`07-unstructured-data`:** แปลงบันทึกการสังเกต `clinical_notes` เป็น TF-IDF (unigram+bigram), ลดมิติด้วย SVD และเทียบ `TF-IDF Only` vs `32ch EEG + Bands` vs `Multimodal Fusion`
+8. **`08-train-val-test-split-leakage`:** เปรียบเทียบ **Leaky Split** (fit preprocessing + แถวซ้ำทั้งชุดก่อนแบ่ง) กับ **Stratified 60/20/20 Split** และ **Subject-Wise Split (`GroupShuffleSplit` ตาม `subject_id`)** เพื่อไม่ให้ผู้ทดลองคนเดียวกันปนอยู่ทั้งชุด train และ test
+9. **`09-reading-file-formats`:** เปรียบเทียบขนาดไฟล์ เวลาเขียน/อ่าน และความสอดคล้องของ Silhouette บน **CSV, TSV, JSON, JSONL, SQLite**
+10. **`10-data-cleaning`:** Pipeline ครบวงจร สร้างไฟล์ `cleaned_eeg_emotion_deap.csv` (640 epochs, 0 แถวซ้ำ, 0 ค่าว่าง) และ Benchmark อัลกอริทึม + Distance Metrics
 
 ---
 
-## ขั้นตอนที่ 3: อัลกอริทึมที่เลือกใช้
+## ขั้นตอนที่ 3: อัลกอริทึมการเรียนรู้และการจัดกลุ่ม
 
-- **K-Means Clustering (`k=4`):** อัลกอริทึมหลักใช้ประเมินผลกระทบของ Preprocessing ทุกโมดูล
-- **Agglomerative Clustering (Ward / Average):** ใช้เปรียบเทียบประสิทธิภาพของ Distance Metrics (`Euclidean`, `Manhattan`, `Cosine`) ในโมดูล `02` และ `10`
-- **DBSCAN (`eps=2.9, min_samples=6`):** ใช้เปรียบเทียบการจัดกลุ่มตามความหนาแน่นและการคัดกรองจุด Noise ในโมดูล `10`
-- **Supervised Baselines (สำหรับประเมินเชิงเปรียบเทียบ):** `LogisticRegression`, `RandomForestClassifier` และ `Ridge` (ทำนายค่า `valence` ต่อเนื่อง) ในโมดูล `04` และ `08`
+- **Clustering:** `K-Means (k=4)`, `Agglomerative Clustering (Ward / Average)` สำหรับเทียบ Distance Metrics (`Euclidean`, `Manhattan`, `Cosine`), และ `DBSCAN (eps=5.2, min_samples=6)`
+- **Classification (ไม่ใช้ค่า affect score):** `LogisticRegression`, `RandomForestClassifier` ทำนายกลุ่มอารมณ์ `HVHA/HVLA/LVHA/LVLA` จากสัญญาณ EEG เท่านั้น
+- **Regression (ไม่ใช้ค่า affect score):** `Ridge(alpha=1.0)` ทำนายคะแนนต่อเนื่อง **`valence`** และ **`arousal`** จากสัญญาณ EEG พร้อมวัดค่า **RMSE**
 
 ---
 
 ## ขั้นตอนที่ 4: ผลการทดลองและตัวชี้วัดประสิทธิภาพ
 
-ตัวชี้วัดที่ใช้:
-- **Unsupervised (Clustering):** `Silhouette Score` (ยิ่งสูงยิ่งดี, -1 ถึง 1), `Davies-Bouldin Index (DBI)` (ยิ่งต่ำยิ่งดี), `Calinski-Harabasz Index (CH)` (ยิ่งสูงยิ่งดี)
-- **เทียบกับป้ายกำกับจริง (Ground-Truth):** `Accuracy`, `Precision`, `Recall`, `Macro F1-score` และ `RMSE` (งานถดถอยทำนาย `valence`)
+ตัวชี้วัด: `Silhouette Score` (สูง=ดี), `Davies-Bouldin Index` (ต่ำ=ดี), `Calinski-Harabasz Index` (สูง=ดี), `Accuracy`, `Precision`, `Recall`, `Macro F1-score` และ `RMSE`
 
-### สรุปผลการทดลองสำคัญจากทั้ง 10 โมดูล
-
-#### 01 — Missing Data (`imputation_clustering_metrics.csv`)
-| กลยุทธ์ | แถวที่ใช้ | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
+### 01 — Missing Data (`imputation_clustering_metrics.csv`)
+| กลยุทธ์ | Epochs | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Drop Rows | 395 | 0.4001 | 1.1089 | 139.04 | 0.9848 | 0.9852 |
-| Mean Impute | 600 | 0.3755 | 1.1590 | 191.46 | 0.9833 | 0.9833 |
-| Median Impute | 600 | 0.3774 | 1.1748 | 190.81 | 0.9833 | 0.9833 |
-| Zero Fill | 600 | 0.3537 | 1.2542 | 176.50 | 0.9817 | 0.9816 |
-| **KNN Impute (k=5)** | **600** | **0.4017** | **1.1219** | **204.98** | **0.9833** | **0.9833** |
+| Drop Rows | 428 | **0.1889** | **1.9230** | 91.54 | 0.9953 | 0.9950 |
+| Mean Impute | 664 | 0.1777 | 2.0132 | 132.39 | 0.9970 | 0.9970 |
+| Median Impute | 664 | 0.1774 | 2.0154 | 132.15 | 0.9970 | 0.9970 |
+| Zero Fill | 664 | 0.1756 | 2.0288 | 130.87 | 0.9970 | 0.9970 |
+| **KNN Impute (k=5)** | **664** | **0.1822** | **1.9794** | **136.04** | **0.9970** | **0.9970** |
 
-#### 02 — Duplicate, Noise & Outliers (`denoising_clustering_metrics.csv`, `distance_metrics_comparison.csv`)
-| ขั้นตอน | แถว | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
+### 02 — Duplicate Epochs & EOG/EMG Artifacts (`denoising_clustering_metrics.csv`)
+| ขั้นตอน | Epochs | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Raw (มีซ้ำ & Outliers) | 600 | 0.3774 | 1.1748 | 190.81 | 0.9833 | 0.9833 |
-| Deduplicated | 576 | 0.3772 | 1.1784 | 181.50 | 0.9826 | 0.9826 |
-| **Dedup + IQR Clipped** | **576** | **0.3886** | **1.0705** | **384.49** | **0.9983** | **0.9983** |
-| Dedup + IsolationForest Drop | 547 | 0.3903 | 1.1397 | 216.70 | 0.9872 | 0.9873 |
+| Raw (dups + EOG/EMG spikes) | 664 | 0.1774 | 2.0154 | 132.15 | 0.9970 | 0.9970 |
+| Deduplicated | 640 | 0.1773 | 2.0187 | 126.64 | 0.9969 | 0.9969 |
+| **Dedup + IQR Clipped** | **640** | **0.2058** | **1.8244** | **165.05** | **1.0000** | **1.0000** |
+| Dedup + IsolationForest Drop | 608 | 0.1842 | 1.9745 | 125.23 | 0.9967 | 0.9968 |
 
-- Distance Metrics หลังทำความสะอาด: **Euclidean** (Sil=0.3607, DBI=0.9103), **Manhattan** (Sil=0.4336, CH=384.19), **Cosine** (Sil=0.6173, CH=375.73)
+- เทียบ Distance Metrics (Cleaned): **Euclidean** Sil=`0.2082`, **Manhattan** Sil=`0.2127`, **Cosine** Sil=`0.3784`
 
-#### 03 — Scaling & Normalization (`scaling_comparison_metrics.csv`)
+### 03 — Scaling & Normalization (`scaling_comparison_metrics.csv`)
 | วิธีปรับสเกล | Inertia | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unscaled | 6,171,740.40 | 0.5452 | 0.5387 | 2,140.69 | 0.4878 | **0.4196** |
-| **StandardScaler** | 3,055.12 | 0.3886 | 1.0705 | 384.49 | **0.9983** | **0.9983** |
-| **MinMaxScaler** | 161.39 | 0.3759 | 1.1154 | 367.76 | **1.0000** | **1.0000** |
-| RobustScaler | 1,521.73 | 0.3416 | 1.2325 | 329.88 | 0.9983 | 0.9983 |
-| L2 Normalizer | 0.53 | 0.4116 | 0.8771 | 446.58 | 0.9462 | 0.9470 |
+| Unscaled (`impedance` กลบ) | 1,749,382.39 | 0.2243 | 1.4642 | 280.43 | 0.6312 | **0.5539** |
+| **StandardScaler** | 13,674.02 | 0.2058 | 1.8244 | 165.05 | **1.0000** | **1.0000** |
+| **MinMaxScaler** | 535.93 | **0.2110** | **1.7780** | **169.46** | **0.9984** | **0.9984** |
+| RobustScaler | 7,255.35 | 0.2017 | 1.8357 | 160.11 | 0.9984 | 0.9984 |
+| L2 Normalizer | 63.80 | 0.1786 | 1.8285 | 157.35 | 0.9844 | 0.9844 |
 
-> **ข้อสังเกตสำคัญ:** แบบ Unscaled มีค่า Silhouette สูงหลอกตา (0.5452) เพราะคอลัมน์ `reaction_time_ms` มีสเกลใหญ่กว่าคอลัมน์อื่นหลายร้อยเท่า ทำให้ K-Means แบ่งกลุ่มตามเวลาตอบสนองแทนอารมณ์ ส่งผลให้ Macro F1 เหลือเพียง **0.4196** ในขณะที่เมื่อใช้ `StandardScaler` จุดสูงสุดของ Silhouette อยู่ที่ **`k = 4` (0.3886)** และ Macro F1 พุ่งขึ้นเป็น **0.9983**
-
-#### 04 — Categorical Encoding (`encoding_metrics.csv`)
-| ชุดฟีเจอร์ | จำนวนฟีเจอร์ | K-Means Sil | DBI | LogReg Accuracy | LogReg Macro F1 |
+### 04 — Metadata Encoding (`encoding_metrics.csv`, ไม่มี affect-score leakage)
+| ชุดฟีเจอร์ | มิติ | K-Means Sil | DBI | LogReg Acc | LogReg Macro F1 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Numeric Only | 17 | **0.3359** | **1.3246** | 0.9861 | 0.9861 |
-| Numeric + Ordinal All | 22 | 0.2168 | 1.8451 | 0.9861 | 0.9861 |
-| Numeric + OHE/Ordinal | 33 | 0.1282 | 2.5894 | 0.9861 | 0.9861 |
+| EEG Numeric Only | 39 | **0.1708** | **2.0684** | 0.9969 | 0.9969 |
+| EEG + Ordinal All | 44 | 0.1605 | 2.1578 | **0.9984** | **0.9984** |
+| EEG + OHE/Ordinal | 55 | 0.1406 | 2.3445 | **0.9984** | **0.9984** |
 
-#### 05 — Feature Engineering & Selection (`selection_clustering_metrics.csv`)
-| ชุดฟีเจอร์ | จำนวนฟีเจอร์ | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
+### 05 — EEG Feature Extraction, Selection & PCA (`selection_clustering_metrics.csv`)
+ฟีเจอร์ที่ติด **Top-7 Mutual Information ทั้งหมดเป็นฟีเจอร์ EEG ที่สกัดขึ้นเอง**: `occipital_mean` (0.9060), `central_mean` (0.7894), `parietal_mean` (0.7055), `engagement_index` (0.6191), `gamma_alpha_ratio` (0.5794), `alpha_beta_ratio` (0.5498), `hemispheric_asym` (0.5457)
+
+| ชุดฟีเจอร์ | มิติ | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Raw Features | 17 | 0.3547 | 1.1739 | 323.53 | 0.9983 | 0.9983 |
-| Raw + Engineered | 25 | 0.3447 | 1.1829 | 286.78 | 1.0000 | 1.0000 |
-| **Top-8 MI Selected** | **8** | **0.5959** | **0.5982** | **1,017.85** | **0.9948** | **0.9948** |
-| **PCA (5 Components)** | **5** | **0.5126** | **0.7633** | **645.15** | **1.0000** | **1.0000** |
+| Raw 32ch + Bands | 37 | 0.2098 | 1.8047 | 169.15 | 1.0000 | 1.0000 |
+| Extracted EEG Only | 18 | 0.2512 | 1.5493 | 202.89 | 0.9953 | 0.9953 |
+| Combined | 55 | 0.2231 | 1.7039 | 179.38 | 1.0000 | 1.0000 |
+| **Top-10 MI Selected** | **10** | **0.4246** | **0.9611** | **564.11** | **0.9938** | **0.9938** |
+| **PCA (6 Components)** | **6** | **0.4980** | **0.7972** | **779.97** | **1.0000** | **1.0000** |
 
-ฟีเจอร์ที่สร้างขึ้นเองและติด Top-5 Mutual Information ได้แก่ `eeg_mean_amp` (MI=0.9817) และ `valence_arousal_product` (MI=0.7618)
+### 06 — PSD & Impedance Transformation (`skewness_comparison.csv`)
+- ความเบ้ (Skewness) ลดลงอย่างมาก เช่น `delta_power`: `7.8083 → 0.8135 (Log1p) → 0.0354 (Yeo-Johnson)`, `alpha_power`: `5.9672 → 0.6640 (Log1p) → 0.0209 (Yeo-Johnson)`, `impedance_kohm`: `4.2142 → 0.7863 (Log1p) → -0.0526 (Yeo-Johnson)`
+- Silhouette เพิ่มจาก `0.1773 (Raw)` → **`0.1935 (Yeo-Johnson)`** และ CH Index จาก `126.64` → **`143.41 (Log1p)`**
 
-#### 06 — Data Transformation (`skewness_comparison.csv`, `transformation_clustering_metrics.csv`)
-- ค่าเฉลี่ยความเบ้ (Skewness) ลดลงชัดเจน เช่น `alpha_power`: `5.6538 → 0.4887 (Log1p) → 0.0148 (Yeo-Johnson) → -0.0096 (Quantile)` และ `reaction_time_ms`: `5.7364 → 1.3339 (Log1p) → -0.0552 (Yeo-Johnson)`
-- ดัชนี CH Index เพิ่มจาก **181.50 (Raw)** เป็น **228.58 (Log1p)** และ **236.30 (Yeo-Johnson)**
-
-#### 07 — Unstructured Data (`unstructured_metrics.csv`)
+### 07 — Clinical EEG Notes & Multimodal Fusion (`unstructured_metrics.csv`)
 | Representation | Sil (Cosine) | Sil (Euclidean) | Accuracy | Macro F1 |
 | --- | ---: | ---: | ---: | ---: |
-| TF-IDF Only | 0.3246 | 0.2901 | 0.4557 | 0.3677 |
-| EEG Numeric Only | **0.6476** | **0.3875** | 0.9801 | 0.9800 |
-| **Combined (EEG + TF-IDF)** | 0.3904 | 0.2354 | **0.9873** | **0.9873** |
+| Clinical Notes (TF-IDF) | 0.2974 | **0.2757** | 0.4472 | 0.4440 |
+| 32ch EEG + Bands Only | **0.3566** | 0.1839 | 0.9967 | 0.9967 |
+| **Multimodal (EEG+TF-IDF)** | 0.3433 | 0.1761 | **0.9984** | **0.9984** |
 
-#### 08 — Train/Val/Test Split & Data Leakage (`split_leakage_metrics.csv`, `regression_rmse_summary.csv`)
-| สถานการณ์ | Val Acc | Test Acc | Test Macro F1 | K-Means Test Sil |
-| --- | ---: | ---: | ---: | ---: |
-| Leaky (Full Fit + Dups) | **0.9917** | 0.9667 | 0.9667 | 0.3031 |
-| Stratified Split (LogReg) | 0.9652 | 0.9655 | 0.9650 | 0.3402 |
-| Stratified Split (RF) | 1.0000 | 0.9741 | 0.9743 | 0.3402 |
-| Subject-Wise Split (LogReg) | 0.9722 | **0.9841** | **0.9850** | **0.3673** |
+### 08 — Subject-Wise Split, Leakage Prevention & Regression RMSE (`split_leakage_metrics.csv`, `regression_rmse_summary.csv`)
+| สถานการณ์ | Val Acc | Test Acc | Precision | Recall | Macro F1 | K-Means Sil |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leaky (Full Fit + Dups) | 0.9850 | 0.9925 | 0.9926 | 0.9926 | 0.9925 | 0.3196 |
+| Stratified Split (LogReg) | 0.9922 | 0.9844 | 0.9853 | 0.9844 | 0.9844 | **0.3591** |
+| Stratified Split (RF) | 1.0000 | 0.9844 | 0.9853 | 0.9844 | 0.9844 | **0.3591** |
+| **Subject-Wise Split (LogReg)** | **1.0000** | **0.9929** | **0.9931** | **0.9929** | **0.9929** | **0.3587** |
 
-- ผล Regression ทำนายค่า `valence` ด้วย `Ridge(alpha=1.0)`: Stratified Split RMSE = **1.1669**, Subject-Wise Split RMSE = **1.1440**
+- **Ridge Regression RMSE** (ทำนายคะแนน SAM ต่อเนื่องจากสัญญาณ 32ch EEG + 5 bands เท่านั้น):
+  - `valence`: Stratified RMSE = **1.0695**, Subject-Wise RMSE = **1.2256** (สังเกตว่า RMSE สูงขึ้นเล็กน้อยเมื่อทดสอบกับผู้ทดลองคนใหม่ที่ไม่เคยเห็น!)
+  - `arousal`: Stratified RMSE = **1.0901**, Subject-Wise RMSE = **1.1621**
 
-#### 09 — File Formats Benchmark (`format_benchmark.csv`)
+### 09 — File Formats Benchmark (`format_benchmark.csv`)
 | รูปแบบ | ขนาด (KB) | Write (ms) | Read (ms) | Silhouette | Shape Match |
 | --- | ---: | ---: | ---: | ---: | :---: |
-| CSV | **123.53** | 7.10 | 9.36 | 0.3873 | True |
-| TSV | **123.53** | 7.86 | 7.98 | 0.3873 | True |
-| JSON | 378.09 | **3.35** | 15.49 | 0.3873 | True |
-| JSONL | 301.59 | 5.73 | 13.04 | 0.3873 | True |
-| SQLite | 164.00 | 35.03 | **4.63** | 0.3873 | True |
+| CSV | **243.28** | 17.35 | 7.85 | 0.1810 | True |
+| TSV | **243.28** | 16.13 | 8.33 | 0.1810 | True |
+| JSON | 695.04 | **5.47** | 18.55 | 0.1810 | True |
+| JSONL | 528.78 | 8.08 | 20.13 | 0.1810 | True |
+| SQLite | 328.00 | 32.98 | **7.74** | 0.1810 | True |
 
-#### 10 — Final Cleaned Pipeline Benchmark (`final_clustering_benchmark.csv`, `distance_metric_benchmark.csv`)
-| อัลกอริทึม | กลุ่มที่พบ | Noise | Silhouette | DBI | CH Index | Accuracy | Macro F1 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **K-Means (k=4)** | 4 | 0 | **0.3940** | 1.0582 | **405.85** | **1.0000** | **1.0000** |
-| Agglomerative (Ward) | 4 | 0 | 0.3924 | 1.0631 | 401.86 | 0.9965 | 0.9965 |
-| DBSCAN (eps=2.9) | 2 | 13 | 0.3336 | **1.0537** | 279.29 | 0.5035 | 0.3928 |
+### 10 — Final Cleaned EEG Clustering Benchmark (`final_clustering_benchmark.csv`)
+| อัลกอริทึม | กลุ่มที่พบ | Noise | Silhouette | DBI | CH Index | Accuracy | Precision | Recall | Macro F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **K-Means (k=4)** | 4 | 0 | 0.2132 | 1.7889 | 171.32 | **0.9984** | **0.9984** | **0.9984** | **0.9984** |
+| Agglomerative (Ward) | 4 | 0 | 0.2122 | 1.7963 | 170.50 | 0.9938 | 0.9938 | 0.9938 | 0.9937 |
+| DBSCAN (eps=5.2) | 2 | 67 | **0.2567** | **1.4155** | **190.91** | 0.4766 | 0.3308 | 0.4766 | 0.3598 |
 
-กราฟและตารางทั้งหมดถูกบันทึกอัตโนมัติในโฟลเดอร์ `outputs/` ของแต่ละโมดูล (เช่น `scaling_metrics_and_elbow.png`, `correlation_heatmap.png`, `confusion_matrix_test.png`, `final_cluster_comparison.png`)
-
----
-
-## ขั้นตอนที่ 5: วิเคราะห์และอภิปรายผลการทดลอง
-
-1. **ประสิทธิภาพของโมเดลหลังเตรียมข้อมูล:**
-   - การปรับสเกล (`StandardScaler`/`MinMaxScaler`) เป็นปัจจัยที่มีผลสูงสุดต่อความถูกต้องของ K-Means (Macro F1 เพิ่มจาก `0.4196` → `0.9983–1.0000`)
-   - การลดมิติและคัดเลือกฟีเจอร์ (Top-8 Mutual Information / PCA 5 องค์ประกอบ) ช่วยลดสัญญาณรบกวน ทำให้ Silhouette พุ่งจาก `0.3547` เป็น `0.5959` และ CH Index เพิ่มกว่า 3 เท่า (`323.53` → `1,017.85`)
-   - การจัดการแถวซ้ำและ Clipping Outliers ด้วย IQR ทำให้ความเสถียรของกลุ่มดีขึ้นอย่างเห็นได้ชัดโดยไม่เสียจำนวนข้อมูล (`CH`: `190.81` → `384.49`)
-   - การเพิ่มตัวแปรหมวดหมู่ที่ไม่สัมพันธ์กับอารมณ์ด้วย One-Hot Encoding ทำให้มิติสูงขึ้นและ Silhouette ลดลง (`0.3359` → `0.1282`) สะท้อนปัญหา *Curse of Dimensionality* ใน Clustering
-   - การผสานฟีเจอร์ข้อความ `notes` (TF-IDF) กับ EEG ช่วยยกระดับ Macro F1 จาก `0.9800` เป็น `0.9873` และ Cosine Similarity แสดงผลดีที่สุดกับข้อมูลทิศทาง/ความสัมพันธ์เชิงสัดส่วน
-
-2. **ข้อจำกัดของวิธีการ:**
-   - ข้อมูลในโปรเจกต์เป็นข้อมูลสังเคราะห์แบบมีโครงสร้างชัดเจน (เพื่อการเรียนรู้และทดสอบ Pipeline) ในข้อมูล EEG จริง (เช่น DEAP ดิบ) จะมีสัญญาณรบกวนสูงกว่ามาก ความแปรปรวนระหว่างบุคคล (Inter-subject variability) สูง และอาจแยกกลุ่มได้ยากกว่านี้
-   - K-Means ต้องกำหนดค่า `k` ล่วงหน้า และทำงานไม่ดีกับกลุ่มที่รูปร่างไม่เป็นทรงกลม ส่วน DBSCAN อ่อนไหวต่อการเลือกพารามิเตอร์ `eps` และ `min_samples` ในมิติสูง
-
-3. **การประยุกต์ใช้งานจริง (ทั้งด้านสัญญาณสรีรวิทยา/EEG และข้อมูลเชิงตาราง):**
-   - **ด้าน EEG / BCI (Brain-Computer Interface):** การตรวจจับและ Clip Artifact, การปรับสเกลรายบุคคล/ภายใน Pipeline และการแบ่งข้อมูลแบบ **Subject-wise Split** สำคัญมากเพื่อป้องกันไม่ให้โมเดลจำลักษณะเฉพาะของผู้ทดลองแทนสภาวะอารมณ์จริง
-   - **ด้านข้อมูลเชิงตาราง (Healthcare / IoT / Analytics):** Pipeline นี้สามารถนำไปใช้กับข้อมูลเซนเซอร์, ข้อมูลผู้ป่วย และข้อมูลลูกค้าได้โดยตรง โดยปรับเพียงรายการฟีเจอร์ใน `load_data.py`
+- Distance Metric Benchmark (32ch EEG + 5 Bands): **Euclidean** Sil=`0.2095`, **Manhattan** Sil=`0.2101`, **Cosine** Sil=`0.3903`
 
 ---
 
-## ขั้นตอนที่ 6: การติดตั้ง การรันโปรแกรม และคำสั่ง Git
+## ขั้นตอนที่ 5: วิเคราะห์ อภิปรายผล ข้อจำกัด และการประยุกต์ใช้งานจริง
 
-### 6.1 การติดตั้งไลบรารี
+### 5.1 ข้อค้นพบหลัก
+- **Scaling เป็นหัวใจสำคัญของ EEG:** ค่า `impedance_kohm` กลบสัญญาณ EEG (µV) เมื่อไม่ปรับสเกล ทำให้ Macro F1 เหลือเพียง `0.5539` แต่เมื่อใช้ `StandardScaler` ขึ้นไปเป็น **`1.0000`**
+- **Feature Extraction และ Dimensionality Reduction ช่วยอย่างมาก:** จาก 37 มิติที่ทำให้เกิด Curse of Dimensionality (Sil=`0.2098`) เมื่อสกัดฟีเจอร์ทางประสาทวิทยาและเลือกด้วย MI Top-10 หรือ PCA 6 องค์ประกอบ ทำให้ Silhouette พุ่งเป็น **`0.4246–0.4980`** และ CH Index เพิ่มกว่า **4.6 เท่า** (`169.15 → 779.97`)
+- **Cosine Distance เหมาะกับโปรไฟล์ EEG หลายช่อง:** ได้ Silhouette สูงกว่า Euclidean เกือบ 2 เท่า (`0.3903` vs `0.2095`) เพราะพิจารณาความสัมพันธ์เชิงสัดส่วนระหว่าง 32 ขั้วไฟฟ้า
+- **Subject-Wise Split สะท้อนความเป็นจริงมากกว่า:** ในงานทำนาย `valence`/`arousal` ด้วย Ridge Regression ค่า RMSE สูงขึ้นเมื่อทดสอบกับผู้ทดลองคนใหม่ (`1.0695 → 1.2256` และ `1.0901 → 1.1621`) ยืนยันความสำคัญของการกัน Subject Leakage
+
+### 5.2 ข้อจำกัด (Limitations)
+- ชุดข้อมูลตัวอย่าง `eeg_emotion_deap.csv` สร้างด้วยรูปแบบจำลองเชิงสรีรวิทยาเพื่อให้ Pipeline ทำงานครบทุกกรณี **ในข้อมูล DEAP จริง (จาก Kaggle) สัญญาณจะมีสัญญาณรบกวนสูงกว่า มี Non-stationarity และ Inter-subject variability สูงมาก** จึงมักต้องเพิ่ม Bandpass Filter (4–45 Hz), Notch Filter (50/60 Hz), ICA ลบ EOG และ Baseline Correction ก่อนสกัดฟีเจอร์
+- K-Means ต้องกำหนดค่า $k$ ล่วงหน้า ส่วน DBSCAN ไม่เหมาะกับข้อมูล 37 มิติโดยไม่ลดมิติก่อน
+
+### 5.3 การประยุกต์ใช้งานจริง
+- **Brain-Computer Interface (BCI) & Affective Computing:** ระบบตรวจจับความเครียด ความเหนื่อยล้าของผู้ขับขี่ หรือปรับเนื้อหาสื่อ/เกมตามอารมณ์ผู้ใช้แบบเรียลไทม์
+- **สุขภาพจิตและ Neuromarketing:** วิเคราะห์การตอบสนองเชิงอารมณ์ (`valence`/`arousal`) ต่อสื่อโฆษณา ดนตรี หรือการบำบัด
+- **การขยายสู่ข้อมูลเซนเซอร์อนุกรมเวลา:** รูปแบบ Pipeline และ `eeg_data_loader.py` สามารถปรับไปใช้กับ ECG, EMG, GSR และข้อมูล IoT หลายช่องสัญญาณได้ทันที
+
+---
+
+## ขั้นตอนที่ 6: การติดตั้ง การรันโปรแกรม การใช้ไฟล์ Kaggle จริง และคำสั่ง Git
+
+### 6.1 ติดตั้งและรันโปรแกรม
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+python main.py
 ```
+สามารถรันเฉพาะโมดูลใดก็ได้จากไดเรกทอรีใดก็ได้ เช่น `python 05-feature-engineering-selection/main.py` หรือ `python 10-data-cleaning/main.py`
 
-### 6.2 การรันโปรแกรม
-- รันครบทั้ง 10 โมดูลเรียงตามลำดับ:
-  ```powershell
-  python main.py
-  ```
-- หรือรันเฉพาะโมดูลที่ต้องการ (รันจากโฟลเดอร์ใดก็ได้):
-  ```powershell
-  python 01-missing-data/main.py
-  python 10-data-cleaning/main.py
-  ```
+### 6.2 การสลับไปใช้ไฟล์จริงจาก Kaggle (`samnikolas/eeg-dataset`)
+1. หากมีไฟล์ feature รวม ให้วางชื่อ `features_raw.csv` ไว้ที่รากโปรเจกต์ `load_data.py` ของทั้ง 10 โมดูลจะโหลดให้อัตโนมัติ
+2. หากมีไฟล์ดิบแบบ **channel-by-time CSV** และ **label CSV แยกต่างหาก** สามารถเรียกใช้ฟังก์ชันจาก `eeg_data_loader.py`:
+   ```python
+   import pandas as pd
+   from eeg_data_loader import load_channel_time_file, merge_labels_file
 
-### 6.3 การใช้งานชุดข้อมูล DEAP จริงจาก Kaggle
-หากต้องการนำไฟล์จริงจาก Kaggle (`samnikolas/eeg-dataset`) มาทดลอง ให้ดาวน์โหลดไฟล์ CSV ไว้ในโปรเจกต์ (ไฟล์ขนาดใหญ่ถูกตั้งค่าใน `.gitignore` แล้ว) และปรับรายชื่อคอลัมน์ใน `load_data.py` ของแต่ละโมดูลให้ตรงกับ 32 ช่องสัญญาณ EEG (`Fp1, AF3, F3, ..., Pz`)
+   row = load_channel_time_file("S01G1AllChannels.csv", sampling_rate_hz=128.0)
+   df = merge_labels_file(pd.DataFrame([row]), "labels.csv")
+   ```
 
-### 6.4 คำสั่ง Git สำหรับอัปโหลดขึ้น GitHub (`ML-02-Data-Preprocessing`)
-```bash
+### 6.3 คำสั่ง Git สำหรับ Repository `Machine-Learning` (หรือ Repo แยก)
+```powershell
 git init
 git add .
-git commit -m "Initial commit: ML-02-Data-Preprocessing 10 modules and Thai README"
+git commit -m "Update ML-02-Data-Preprocessing for DEAP 32-channel EEG emotion classification"
 git branch -M main
-git remote add origin https://github.com/<USERNAME>/ML-02-Data-Preprocessing.git
+git remote add origin https://github.com/nattapum21/Machine-Learning.git
 git push -u origin main
 ```
-*(เปลี่ยน `<USERNAME>` เป็นชื่อบัญชี GitHub ของคุณ และสร้าง Repository ชื่อ `ML-02-Data-Preprocessing` บน GitHub ก่อนรันคำสั่ง `git push`)*
 
 ---
 
-## สรุปผลการดำเนินงาน
-โปรเจกต์ `ML-02-Data-Preprocessing` พัฒนาและทดสอบครบทั้ง 10 โมดูล (ผ่านทั้งหมด `10/10` โมดูล ใช้เวลารวม ~29.6 วินาที) พร้อมไฟล์ตารางสรุป (`.csv`) และกราฟวิเคราะห์ (`.png`) ครบทุกโมดูล ทำให้สามารถศึกษาผลกระทบของเทคนิคการเตรียมข้อมูลแต่ละขั้นตอนต่อ Clustering และการเรียนรู้ของเครื่องได้อย่างเป็นระบบ
+## สรุปผล
+โปรเจกต์ `ML-02-Data-Preprocessing` ปรับโครงสร้างและเนื้อหาทั้งหมดสู่โดเมน **DEAP 32-Channel EEG Emotion Classification** เรียบร้อยแล้ว ผ่านการทดสอบครบ **`10/10` โมดูล** (~29.3 วินาที) พร้อมไฟล์ตารางสรุป (`.csv`) และกราฟวิเคราะห์ (`.png`) ครบทุกโมดูลในโฟลเดอร์ `outputs/` และตัวโหลดรองรับทั้งไฟล์ Kaggle DEAP จริงและข้อมูลสังเคราะห์อัตโนมัติ

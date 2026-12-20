@@ -1,4 +1,4 @@
-"""Data loader for Module 01: Missing Data Handling."""
+"""Data loader for Module 01: Missing EEG Channels & Sensor Data."""
 
 from __future__ import annotations
 
@@ -6,31 +6,22 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_PATH = Path(__file__).resolve().parent.parent / "age_gender.csv"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_PATH = REPO_ROOT / "features_raw.csv" if (REPO_ROOT / "features_raw.csv").exists() else REPO_ROOT / "eeg_emotion_deap.csv"
 OUTPUT_DIR = Path(__file__).resolve().parent / "outputs"
 
-CLUSTER_FEATURES = [
-    "eeg_fp1",
-    "eeg_f3",
-    "eeg_c3",
-    "eeg_p3",
-    "eeg_o1",
-    "eeg_f4",
-    "eeg_c4",
-    "eeg_p4",
-    "alpha_power",
-    "beta_power",
-    "theta_power",
-    "gamma_power",
-    "valence",
-    "arousal",
-    "dominance",
-    "reaction_time_ms",
+EEG_32_CHANNELS = [
+    "Fp1", "AF3", "F3", "F7", "FC5", "FC1", "C3", "T7",
+    "CP5", "CP1", "P3", "P7", "PO3", "O1", "Oz", "O2",
+    "PO4", "P4", "P8", "CP6", "CP2", "C4", "T8", "FC6",
+    "FC2", "F4", "F8", "AF4", "Fp2", "Fz", "Cz", "Pz",
 ]
+BAND_POWER_COLS = ["delta_power", "theta_power", "alpha_power", "beta_power", "gamma_power"]
+CLUSTER_FEATURES = EEG_32_CHANNELS + BAND_POWER_COLS + ["impedance_kohm"]
 
 
 def load_dataset() -> pd.DataFrame:
-    """Load age_gender.csv relative to this module."""
+    """Load DEAP-based EEG emotion dataset relative to this module."""
     if not DATA_PATH.exists():
         raise FileNotFoundError(f"Dataset not found at {DATA_PATH}")
     return pd.read_csv(DATA_PATH)
