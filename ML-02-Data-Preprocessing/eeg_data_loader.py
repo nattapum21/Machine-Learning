@@ -1,12 +1,20 @@
 """DEAP-based EEG dataset loader and synthetic fallback generator.
 
-Supports:
-1. Real Kaggle DEAP CSVs (https://www.kaggle.com/datasets/samnikolas/eeg-dataset):
-   - Per-trial/person channel-by-time matrix CSVs (rows = EEG channels, cols = time samples)
-   - Separate self-assessment rating CSVs (valence, arousal, dominance, liking)
-   - Pre-extracted feature CSVs (e.g., features_raw.csv)
-2. Automatic synthetic fallback generation (eeg_emotion_deap.csv) when real Kaggle
-   files are not present locally, so all 10 preprocessing modules run out-of-the-box.
+Explicitly supports the dataset structure from Kaggle:
+https://www.kaggle.com/datasets/samnikolas/eeg-dataset/data
+
+Supported input layouts:
+1. `features_raw.csv`: tabular time-series CSV with 32 EEG channel columns
+   (`Fp1, AF3, F3, ..., Pz`) and rows representing time-step samples
+   (e.g., 8,064 rows = 63 s @ 128 Hz). Automatically drops `Unnamed:*` columns
+   and windows the time series into epoch rows with FFT spectral band powers.
+2. Per-trial / per-person channel-by-time CSVs: rows = EEG channels,
+   columns = time samples (`load_channel_time_file`).
+3. Separate label / rating CSVs containing DEAP self-assessment scores
+   (`valence`, `arousal`, `dominance`, `liking`) merged via `merge_labels_file`.
+4. Full extracted Kaggle directory loader (`load_kaggle_eeg_directory`).
+5. Automatic synthetic fallback (`eeg_emotion_deap.csv`) when real Kaggle
+   files are not present locally so all 10 preprocessing modules run cleanly.
 """
 
 from __future__ import annotations
@@ -15,6 +23,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+KAGGLE_DATASET_URL = "https://www.kaggle.com/datasets/samnikolas/eeg-dataset/data"
 
 EEG_32_CHANNELS = [
     "Fp1", "AF3", "F3", "F7", "FC5", "FC1", "C3", "T7",
@@ -54,40 +64,6 @@ def extract_band_powers_from_signal(signal: np.ndarray, fs: float = 128.0) -> di
     return out
 
 
-def load_channel_time_file(
-    channel_csv_path: str | Path,
-    sampling_rate_hz: float = 128.0,
-    channel_names: list[str] | None = None,
-) -> dict[str, float]:
-    """Load a DEAP channel-by-time CSV (rows = channels, columns = time samples) into one feature row.
-
-    Expected layout matches Kaggle DEAP exports where each row is an EEG electrode
-    (e.g., Fp1..Pz) and each column is a time point sampled at `sampling_rate_hz`.
-    """
-    path = Path(channel_csv_path)
-    mat = pd.read_csv(path, header=None)
-
-    # Detect if first column contains channel name labels
-    if mat.iloc[:, 0].dtype == object or str(mat.iloc[:, 0].dtype).startswith("str"):
-        labels = [str(x).strip() for x in mat.iloc[:, 0].tolist()]
-        values = mat.iloc[:, 1:].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float, copy=True)
-    else:
-        values = mat.apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float, copy=True)
-        labels = channel_names or EEG_32_CHANNELS[: values.shape[0]]
-
-    # Fill missing time samples row-wise with median
-    row_medians = np.nanmedian(values, axis=1, keepdims=True)
-    nan_idx = np.where(np.isnan(values))
-    values[nan_idx] = np.take(row_medians[:, 0], nan_idx[0])
-
-    features: dict[str, float] = {}
-    for ch, row in zip(labels, values):
-        features[ch] = float(np.mean(row))
-
-    features.update(extract_band_powers_from_signal(values, fs=sampling_rate_hz))
-    return features
-
-
 def label_quadrant(valence: float, arousal: float, threshold: float = 5.0) -> str:
     """Map DEAP self-assessment (valence, arousal) ratings to Russell's 4 emotion quadrants."""
     if valence >= threshold and arousal >= threshold:
@@ -99,11 +75,86 @@ def label_quadrant(valence: float, arousal: float, threshold: float = 5.0) -> st
     return "LVLA"
 
 
+def load_features_raw_csv(
+    csv_path: str | Path,
+    window_size: int = 128,
+    step: int = 128,
+    sampling_rate_hz: float = 128.0,
+) -> pd.DataFrame:
+    """Load Kaggle `features_raw.csv` (time steps as rows, 32 EEG channels as columns).
+
+    Drops trailing/leading `Unnamed:*` columns, coerces electrode readings to numeric,
+    and slices the continuous stream into fixed-size epoch windows with FFT band powers.
+    """
+    raw = pd.read_csv(csv_path)
+    drop_cols = [c for c in raw.columns if str(c).strip().lower().startswith("unnamed")]
+    if drop_cols:
+        raw = raw.drop(columns=drop_cols)
+
+    present_channels = [c for c in EEG_32_CHANNELS if c in raw.columns]
+    if not present_channels:
+        # Fallback: treat all numeric columns as EEG channels
+        present_channels = raw.select_dtypes(include=[np.number]).columns.tolist()
+
+    sig_df = raw[present_channels].apply(pd.to_numeric, errors="coerce")
+    sig_df = sig_df.interpolate(method="linear", limit_direction="both").fillna(sig_df.median())
+
+    n_rows = len(sig_df)
+    if n_rows < window_size:
+        window_size = max(n_rows, 1)
+        step = window_size
+
+    epochs: list[dict[str, float]] = []
+    epoch_id = 1
+    for start in range(0, n_rows - window_size + 1, step):
+        chunk = sig_df.iloc[start : start + window_size]
+        mat = chunk.to_numpy(dtype=float, copy=True).T  # shape: (n_channels, window_size)
+        row: dict[str, float] = {
+            "epoch_id": epoch_id,
+            "start_sample": start,
+            "end_sample": start + window_size,
+        }
+        for ch in present_channels:
+            row[ch] = float(chunk[ch].mean())
+        row.update(extract_band_powers_from_signal(mat, fs=sampling_rate_hz))
+        epochs.append(row)
+        epoch_id += 1
+
+    return pd.DataFrame(epochs)
+
+
+def load_channel_time_file(
+    channel_csv_path: str | Path,
+    sampling_rate_hz: float = 128.0,
+    channel_names: list[str] | None = None,
+) -> dict[str, float]:
+    """Load a DEAP channel-by-time CSV (rows = channels, columns = time samples) into one feature row."""
+    path = Path(channel_csv_path)
+    mat = pd.read_csv(path, header=None)
+
+    if mat.iloc[:, 0].dtype == object or str(mat.iloc[:, 0].dtype).startswith("str"):
+        labels = [str(x).strip() for x in mat.iloc[:, 0].tolist()]
+        values = mat.iloc[:, 1:].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float, copy=True)
+    else:
+        values = mat.apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float, copy=True)
+        labels = channel_names or EEG_32_CHANNELS[: values.shape[0]]
+
+    row_medians = np.nanmedian(values, axis=1, keepdims=True)
+    row_medians = np.where(np.isnan(row_medians), 0.0, row_medians)
+    nan_idx = np.where(np.isnan(values))
+    values[nan_idx] = np.take(row_medians[:, 0], nan_idx[0])
+
+    features: dict[str, float] = {}
+    for ch, row in zip(labels, values):
+        features[ch] = float(np.mean(row))
+    features.update(extract_band_powers_from_signal(values, fs=sampling_rate_hz))
+    return features
+
+
 def merge_labels_file(features_df: pd.DataFrame, labels_csv_path: str | Path) -> pd.DataFrame:
     """Merge a separate DEAP ratings CSV (valence, arousal, dominance[, liking]) onto EEG features."""
     labels_df = pd.read_csv(labels_csv_path)
-    rename_map = {c: c.strip().lower() for c in labels_df.columns}
-    labels_df = labels_df.rename(columns=rename_map)
+    labels_df = labels_df.rename(columns={c: str(c).strip().lower() for c in labels_df.columns})
 
     key_cols = [c for c in ["subject_id", "trial_id"] if c in features_df.columns and c in labels_df.columns]
     if key_cols:
@@ -113,9 +164,68 @@ def merge_labels_file(features_df: pd.DataFrame, labels_csv_path: str | Path) ->
 
     if {"valence", "arousal"}.issubset(merged.columns) and "emotion_label" not in merged.columns:
         merged["emotion_label"] = [
-            label_quadrant(v, a) for v, a in zip(merged["valence"], merged["arousal"])
+            label_quadrant(float(v), float(a)) for v, a in zip(merged["valence"], merged["arousal"])
         ]
     return merged
+
+
+def load_kaggle_eeg_directory(
+    data_dir: str | Path,
+    sampling_rate_hz: float = 128.0,
+    window_size: int = 128,
+) -> pd.DataFrame:
+    """Load an extracted Kaggle `samnikolas/eeg-dataset` folder into a unified DataFrame.
+
+    Automatically detects:
+    - `features_raw.csv` (time steps × 32 EEG channels)
+    - per-trial channel-by-time CSVs (rows = channels, cols = time samples)
+    - optional separate rating/label CSV (`*label*.csv`, `*rating*.csv`, `*emotion*.csv`)
+    """
+    folder = Path(data_dir)
+    if not folder.exists():
+        raise FileNotFoundError(f"Directory not found: {folder}")
+
+    csv_files = sorted(folder.glob("*.csv"))
+    if not csv_files:
+        raise FileNotFoundError(f"No CSV files found in {folder}")
+
+    label_candidates = [
+        p for p in csv_files
+        if any(k in p.stem.lower() for k in ("label", "rating", "emotion"))
+    ]
+    features_raw = folder / "features_raw.csv"
+
+    if features_raw.exists():
+        df = load_features_raw_csv(features_raw, window_size=window_size, step=window_size, sampling_rate_hz=sampling_rate_hz)
+    else:
+        channel_files = [p for p in csv_files if p not in label_candidates]
+        rows = []
+        for idx, ch_file in enumerate(channel_files, start=1):
+            row = load_channel_time_file(ch_file, sampling_rate_hz=sampling_rate_hz)
+            row["source_file"] = ch_file.name
+            row.setdefault("trial_id", idx)
+            rows.append(row)
+        df = pd.DataFrame(rows)
+
+    if label_candidates:
+        df = merge_labels_file(df, label_candidates[0])
+    return df
+
+
+def inspect_dataset_schema(df: pd.DataFrame) -> dict[str, object]:
+    """Summarize dataset structure and DEAP 32-channel coverage."""
+    present_32 = [ch for ch in EEG_32_CHANNELS if ch in df.columns]
+    missing_32 = [ch for ch in EEG_32_CHANNELS if ch not in df.columns]
+    return {
+        "rows": int(df.shape[0]),
+        "columns": int(df.shape[1]),
+        "eeg_channels_found": len(present_32),
+        "eeg_channels_missing": missing_32,
+        "duplicate_rows": int(df.duplicated().sum()),
+        "missing_cells": int(df.isna().sum().sum()),
+        "has_affect_ratings": all(c in df.columns for c in ("valence", "arousal", "dominance")),
+        "has_emotion_label": "emotion_label" in df.columns,
+    }
 
 
 def generate_synthetic_deap_csv(output_path: str | Path, seed: int = 42) -> Path:
@@ -123,8 +233,8 @@ def generate_synthetic_deap_csv(output_path: str | Path, seed: int = 42) -> Path
     rng = np.random.default_rng(seed)
     out_path = Path(output_path)
 
-    n_subjects = 32       # DEAP: 32 participants
-    trials_per_subj = 20  # Sampled from 40 music-video trials (trial_id 1..40)
+    n_subjects = 32
+    trials_per_subj = 20  # Sampled from DEAP's 40 music-video trials (trial_id 1..40)
 
     profiles = {
         "HVHA": {
@@ -283,7 +393,8 @@ def ensure_dataset(repo_root: str | Path) -> Path:
         return real_path
     default_path = root / "eeg_emotion_deap.csv"
     if not default_path.exists():
-        print(f"[INFO] No local Kaggle DEAP CSV found — generating synthetic sample: {default_path.name}")
+        print(f"[INFO] No local Kaggle DEAP CSV found ({KAGGLE_DATASET_URL})")
+        print(f"[INFO] Generating synthetic fallback dataset: {default_path.name}")
         generate_synthetic_deap_csv(default_path)
     return default_path
 
@@ -291,4 +402,6 @@ def ensure_dataset(repo_root: str | Path) -> Path:
 if __name__ == "__main__":
     target = Path(__file__).resolve().parent / "eeg_emotion_deap.csv"
     generate_synthetic_deap_csv(target)
+    info = inspect_dataset_schema(pd.read_csv(target))
     print(f"Generated {target}")
+    print("Schema check:", info)
