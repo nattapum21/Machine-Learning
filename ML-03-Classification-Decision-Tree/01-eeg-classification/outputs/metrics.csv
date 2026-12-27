@@ -1,0 +1,2 @@
+model,data_source,train_rows,test_rows,depth,n_leaves,accuracy,precision_macro,recall_macro,f1_macro,rmse
+DecisionTreeClassifier,synthetic_fallback,320,80,4,12,0.8875,0.9025,0.8875,0.8902,0.5123
