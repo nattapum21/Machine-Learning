@@ -223,7 +223,7 @@ def main() -> None:
     metric_rows = [m_base, m_pre, m_ccp, m_best_sc, m_best_raw]
     cm_panels = [
         ("Baseline Unpruned\n(All 19 Features)", confusion_matrix(y_te, pred_base), class_names),
-        (f"Tuned Best ({best_params['criterion']}, d={dt_best_sc.get_depth()})\n(Top-{top_k} MI Features)", confusion_matrix(y_te, pred_best), class_names),
+        (f"Decision Tree (d={dt_pre.get_depth()}, leaves={dt_pre.get_n_leaves()})\n(All 19 Features)", confusion_matrix(y_te, dt_pre.predict(X_te_clean)), class_names),
     ]
 
     # Binary demo: High Arousal (HVHA/LVHA -> 1) vs Low Arousal (HVLA/LVLA -> 0)
@@ -261,14 +261,14 @@ def main() -> None:
     )
     imp_df.to_csv(OUTPUT_DIR / "feature_importance.csv", index=False)
 
-    # Export readable If-Else rules in physical EEG units
-    rules_txt = export_text(dt_best_raw, feature_names=selected_cols, class_names=class_names, decimals=3)
+    # Export readable If-Else rules & diagram from depth=4, leaves=12 tree (physical EEG units)
+    rules_txt = export_text(dt_pre, feature_names=feature_cols, class_names=class_names, decimals=3)
     (OUTPUT_DIR / "decision_tree_rules.txt").write_text(rules_txt, encoding="utf-8")
 
     # Save charts (no mindmap)
     save_workflow_flowchart(OUTPUT_DIR)
     save_confusion_matrix(cm_panels, OUTPUT_DIR)
-    save_decision_tree(dt_best_raw, selected_cols, class_names, OUTPUT_DIR, max_display_depth=4)
+    save_decision_tree(dt_pre, feature_cols, class_names, OUTPUT_DIR, max_display_depth=4)
     save_feature_importance(imp_df, OUTPUT_DIR, top_k=12)
 
     print("=" * 78)

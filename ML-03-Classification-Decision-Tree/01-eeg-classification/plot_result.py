@@ -106,7 +106,7 @@ def save_decision_tree(
         ax=ax,
     )
     ax.set_title(
-        f"Best Tuned Decision Tree (criterion={clf.criterion}, depth={clf.get_depth()}, "
+        f"Decision Tree Classifier (criterion={clf.criterion}, depth={clf.get_depth()}, "
         f"leaves={clf.get_n_leaves()}, nodes={clf.tree_.node_count})",
         fontsize=13,
         fontweight="bold",
