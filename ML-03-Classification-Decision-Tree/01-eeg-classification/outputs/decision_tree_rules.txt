@@ -1,0 +1,22 @@
+|--- gamma_power <= 3.368
+|   |--- O2 <= 2.605
+|   |   |--- beta_power <= 14.807
+|   |   |   |--- class: LVLA
+|   |   |--- beta_power >  14.807
+|   |   |   |--- class: LVHA
+|   |--- O2 >  2.605
+|   |   |--- O1 <= -2.234
+|   |   |   |--- class: LVHA
+|   |   |--- O1 >  -2.234
+|   |   |   |--- class: HVLA
+|--- gamma_power >  3.368
+|   |--- F4 <= 5.218
+|   |   |--- F3 <= 1.320
+|   |   |   |--- class: HVHA
+|   |   |--- F3 >  1.320
+|   |   |   |--- class: LVHA
+|   |--- F4 >  5.218
+|   |   |--- beta_power <= 5.570
+|   |   |   |--- class: HVLA
+|   |   |--- beta_power >  5.570
+|   |   |   |--- class: HVHA
