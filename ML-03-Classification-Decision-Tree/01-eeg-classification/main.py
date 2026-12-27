@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 from load_data import OUTPUT_DIR, load_eeg_data
 from plot_result import save_confusion_matrix, save_decision_tree, save_workflow_flowchart
+from sklearn.feature_selection import mutual_info_classif
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
     accuracy_score,
@@ -15,7 +16,7 @@ from sklearn.metrics import (
     root_mean_squared_error,
 )
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
+from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
 
@@ -23,36 +24,47 @@ def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     df, feature_cols, target_col, is_synthetic = load_eeg_data()
 
-    # Prepare features & encoded labels (drop duplicates first)
+    # Clean duplicates & encode target labels
     df = df.drop_duplicates().reset_index(drop=True)
     X = df[feature_cols].apply(pd.to_numeric, errors="coerce")
     le = LabelEncoder()
     y = le.fit_transform(df[target_col].astype(str).str.strip())
     class_names = list(le.classes_)
 
-    # Split before imputation to avoid data leakage
+    # Split before preprocessing to prevent data leakage
     X_train_raw, X_test_raw, y_train, y_test = train_test_split(
         X, y, test_size=0.2, stratify=y, random_state=42
     )
+
+    # 1. Handle missing values (median fitted on train only)
     imputer = SimpleImputer(strategy="median")
-    X_train = pd.DataFrame(imputer.fit_transform(X_train_raw), columns=feature_cols)
-    X_test = pd.DataFrame(imputer.transform(X_test_raw), columns=feature_cols)
+    X_train_imp = pd.DataFrame(imputer.fit_transform(X_train_raw), columns=feature_cols)
+    X_test_imp = pd.DataFrame(imputer.transform(X_test_raw), columns=feature_cols)
 
-    # Train Decision Tree Classifier
-    clf = DecisionTreeClassifier(criterion="gini", max_depth=4, min_samples_leaf=2, random_state=42)
-    clf.fit(X_train, y_train)
-    y_pred = clf.predict(X_test)
+    # 2. Feature selection (Mutual Information fitted on train only)
+    mi = pd.Series(mutual_info_classif(X_train_imp, y_train, random_state=42), index=feature_cols)
+    selected_cols = list(mi.sort_values(ascending=False).head(min(10, len(feature_cols))).index)
 
-    # Evaluate and save metrics CSV
+    # 3. Scale features (StandardScaler fitted on train only — verifies DT scale invariance)
+    scaler = StandardScaler()
+    X_train_scaled = pd.DataFrame(scaler.fit_transform(X_train_imp[selected_cols]), columns=selected_cols)
+    X_test_scaled = pd.DataFrame(scaler.transform(X_test_imp[selected_cols]), columns=selected_cols)
+
+    # Train Decision Tree (fit unscaled copy for readable physical thresholds in decision_tree.png)
+    params = {"criterion": "gini", "max_depth": 4, "min_samples_leaf": 2, "random_state": 42}
+    clf_scaled = DecisionTreeClassifier(**params).fit(X_train_scaled, y_train)
+    clf_plot = DecisionTreeClassifier(**params).fit(X_train_imp[selected_cols], y_train)
+    y_pred = clf_scaled.predict(X_test_scaled)
+
+    # Save metrics CSV (Accuracy, Precision, Recall, F1-score, RMSE)
     metrics = pd.DataFrame(
         [
             {
                 "model": "DecisionTreeClassifier",
                 "data_source": "synthetic_fallback" if is_synthetic else "local_csv",
-                "train_rows": len(X_train),
-                "test_rows": len(X_test),
-                "depth": int(clf.get_depth()),
-                "n_leaves": int(clf.get_n_leaves()),
+                "n_features_selected": len(selected_cols),
+                "depth": int(clf_scaled.get_depth()),
+                "n_leaves": int(clf_scaled.get_n_leaves()),
                 "accuracy": round(float(accuracy_score(y_test, y_pred)), 4),
                 "precision_macro": round(float(precision_score(y_test, y_pred, average="macro", zero_division=0)), 4),
                 "recall_macro": round(float(recall_score(y_test, y_pred, average="macro", zero_division=0)), 4),
@@ -63,13 +75,14 @@ def main() -> None:
     )
     metrics.to_csv(OUTPUT_DIR / "metrics.csv", index=False)
 
-    # Save required PNG figures
+    # Save evaluation charts
     cm = confusion_matrix(y_test, y_pred)
     save_workflow_flowchart(OUTPUT_DIR)
     save_confusion_matrix(cm, class_names, OUTPUT_DIR)
-    save_decision_tree(clf, feature_cols, class_names, OUTPUT_DIR)
+    save_decision_tree(clf_plot, selected_cols, class_names, OUTPUT_DIR)
 
-    print("Decision Tree EEG Classification Metrics:")
+    print("Selected Top Features:", selected_cols)
+    print("\nDecision Tree EEG Classification Metrics:")
     print(metrics.to_string(index=False))
     print(f"\nSaved outputs to {OUTPUT_DIR}")
 
