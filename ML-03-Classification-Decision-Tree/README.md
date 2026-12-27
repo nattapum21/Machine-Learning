@@ -1,6 +1,6 @@
 # ML-03-Classification-Decision-Tree
 
-โปรเจกต์ขนาดกะทัดรัดสำหรับจำแนกอารมณ์จากสัญญาณคลื่นไฟฟ้าสมอง (**EEG**) ด้วย **Decision Tree Classifier** โดยอ้างอิงโครงสร้างชุดข้อมูล [Kaggle: `samnikolas/eeg-dataset`](https://www.kaggle.com/datasets/samnikolas/eeg-dataset) และมีตัวสร้างข้อมูลตัวอย่างสังเคราะห์ให้อัตโนมัติเมื่อยังไม่มีไฟล์ CSV ในเครื่อง
+โปรเจกต์ขนาดกะทัดรัดสำหรับจำแนกอารมณ์จากสัญญาณคลื่นไฟฟ้าสมอง (**EEG**) ด้วย **Decision Tree Classifier** โดยอ้างอิงโครงสร้างชุดข้อมูล [Kaggle: `samnikolas/eeg-dataset`](https://www.kaggle.com/datasets/samnikolas/eeg-dataset), [`quands/eeg-dataset`](https://www.kaggle.com/datasets/quands/eeg-dataset) และ [`freshersstaff/eeg-emotion-and-stress-recognition-dataset`](https://www.kaggle.com/datasets/freshersstaff/eeg-emotion-and-stress-recognition-dataset) พร้อมตัวสร้างข้อมูลตัวอย่างสังเคราะห์ให้อัตโนมัติเมื่อยังไม่มีไฟล์ CSV ในเครื่อง
 
 ## Structure
 ```text

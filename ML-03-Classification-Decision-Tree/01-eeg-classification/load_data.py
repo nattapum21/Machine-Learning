@@ -1,6 +1,9 @@
 """Minimal EEG data loader with synthetic DEAP-style fallback.
 
-Dataset reference: https://www.kaggle.com/datasets/samnikolas/eeg-dataset
+Dataset references:
+- https://www.kaggle.com/datasets/samnikolas/eeg-dataset
+- https://www.kaggle.com/datasets/quands/eeg-dataset
+- https://www.kaggle.com/datasets/freshersstaff/eeg-emotion-and-stress-recognition-dataset
 """
 
 from __future__ import annotations
