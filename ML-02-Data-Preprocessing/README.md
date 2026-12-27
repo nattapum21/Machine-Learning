@@ -1,4 +1,4 @@
-# ML-02-Data-Preprocessing
+# ML-02-EEG-Feature-Extraction
 
 โปรเจกต์สาธิตกระบวนการ **การเตรียมข้อมูล (Data Preprocessing)**, **การสกัดคุณลักษณะสัญญาณคลื่นไฟฟ้าสมอง (EEG Feature Extraction)** และ **การจัดกลุ่ม/จำแนกอารมณ์ (Clustering & Emotion Classification)** ครบทั้ง 10 โมดูล โดยมุ่งเน้นชุดข้อมูล **EEG Emotion Classification (DEAP-based)** จาก Kaggle: [https://www.kaggle.com/datasets/samnikolas/eeg-dataset/data](https://www.kaggle.com/datasets/samnikolas/eeg-dataset/data)
 
